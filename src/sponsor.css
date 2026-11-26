@@ -1,0 +1,139 @@
+.sponsor-main { flex: 1; padding-block: 48px 64px; }
+.sponsor-main h1 {
+  margin: 14px 0 18px;
+  font-family: var(--font-display);
+  font-size: clamp(34px, 4.5vw, 56px);
+  line-height: 1.18;
+  letter-spacing: -0.055em;
+}
+.sponsor-main h1 .accent { color: var(--lime-400); }
+.sponsor-lede { max-width: 640px; margin: 0 0 42px; color: var(--paper-300); font-size: 15px; line-height: 1.8; }
+.sponsor-main h2 {
+  margin: 0 0 18px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  letter-spacing: -0.03em;
+}
+
+.sponsor-back {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--paper-500);
+  font-size: 13px;
+  transition: color 180ms ease-out;
+}
+.sponsor-back:hover { color: var(--paper-100); }
+
+.tier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.tier-card {
+  position: relative;
+  overflow: hidden;
+  padding: 30px 26px 26px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgb(11 13 20 / 92%), rgb(5 6 10 / 92%));
+  animation: tier-in 520ms ease-out backwards;
+  animation-delay: calc(var(--tier-i) * 90ms);
+  transition: transform 200ms ease-out, border-color 200ms ease-out;
+}
+.tier-card::before {
+  content: "";
+  position: absolute;
+  right: -70px;
+  bottom: -110px;
+  width: 230px;
+  height: 230px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(56 52 255 / 18%), transparent 70%);
+  pointer-events: none;
+}
+.tier-card:hover { transform: translateY(-4px); border-color: rgb(56 52 255 / 65%); }
+.tier-emoji {
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  font-size: 40px;
+  border-radius: 50%;
+  border: 1px solid rgb(56 52 255 / 35%);
+  background: rgb(56 52 255 / 12%);
+  animation: tier-float 3.6s ease-in-out infinite;
+  animation-delay: calc(var(--tier-i) * 420ms);
+}
+.tier-card h3 { margin: 18px 0 2px; font-family: var(--font-display); font-size: 20px; letter-spacing: -0.02em; }
+.tier-price {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.tier-price small { margin-right: 3px; font-size: 20px; font-weight: 700; color: var(--lime-400); }
+.tier-line { margin: 10px 0 0; color: var(--paper-500); font-size: 13px; line-height: 1.7; }
+.tier-note { margin: 16px 0 0; color: var(--paper-500); font-size: 12px; }
+
+.qr-zone { margin-top: 52px; }
+.qr-grid { display: grid; grid-template-columns: repeat(2, 216px); gap: 22px; }
+.qr-card { margin: 0; }
+.qr-frame { display: block; padding: 12px; background: #fff; }
+.qr-frame img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.qr-card figcaption { margin-top: 10px; color: var(--paper-300); font-size: 13px; text-align: center; }
+
+.pledge {
+  margin-top: 52px;
+  padding: 28px 30px;
+  border: 1px solid var(--line);
+  background: rgb(11 13 20 / 60%);
+}
+.pledge ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: pledge;
+  display: grid;
+  gap: 10px;
+}
+.pledge li {
+  counter-increment: pledge;
+  position: relative;
+  padding-left: 36px;
+  color: var(--paper-300);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.pledge li::before {
+  content: counter(pledge, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--lime-400);
+}
+
+@keyframes tier-in { from { opacity: 0; transform: translateY(14px); } }
+@keyframes tier-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+@media (max-width: 900px) {
+  .sponsor-main { padding-block: 40px 56px; }
+  .tier-card { padding: 24px 20px 22px; }
+  .tier-price { font-size: 40px; }
+  .qr-grid { grid-template-columns: repeat(2, minmax(0, 216px)); }
+}
+
+@media (max-width: 600px) {
+  .sponsor-main { padding-block: 32px 48px; }
+  .sponsor-main h1 { margin-bottom: 14px; }
+  .sponsor-lede { margin-bottom: 30px; font-size: 14px; }
+  .tier-grid { grid-template-columns: 1fr; gap: 14px; }
+  .tier-card { padding: 22px 20px 20px; }
+  .tier-emoji { width: 64px; height: 64px; font-size: 34px; }
+  .qr-zone, .pledge { margin-top: 40px; }
+  .qr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .pledge { padding: 22px 20px; }
+}

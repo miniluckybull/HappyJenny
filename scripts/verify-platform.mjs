@@ -20,7 +20,7 @@ const MIME = {
 const server = createServer(async (req, res) => {
   try {
     let raw = decodeURIComponent((req.url || "/").split("?")[0]);
-    if (raw === "/space-adventure") raw = "/index.html";
+    if (raw === "/space-adventure" || raw === "/sponsor") raw = "/index.html";
     if (raw.endsWith("/")) raw += "index.html";
     const file = resolve(DIST, "." + raw);
     if (file !== DIST && !file.startsWith(DIST + sep)) { res.writeHead(403).end(); return; }
@@ -93,6 +93,30 @@ try {
       await page.screenshot({ path: join(SHOTS, `platform-${width}.png`), fullPage: true });
     }
   }
+
+  // 自愿赞助页：入口、三档卡片、收款码、声明、移动端布局
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  assert(await page.locator("[data-sponsor]").count() === 1, "Sponsor entry missing on launcher");
+  await page.locator("[data-sponsor]").click();
+  await page.waitForURL("**/sponsor");
+  await page.locator(".tier-grid").waitFor();
+  assert(await page.locator(".tier-card").count() === 3, "Expected three sponsor tiers");
+  assert((await page.locator(".sponsor-main h1").innerText()).includes("棒冰"), "Sponsor heading missing");
+  const qrImages = page.locator(".qr-frame img");
+  assert(await qrImages.count() >= 1, "Sponsor QR codes missing");
+  for (let index = 0; index < await qrImages.count(); index += 1) {
+    await qrImages.nth(index).scrollIntoViewIfNeeded();
+    assert(await qrImages.nth(index).evaluate((image) => image.complete && image.naturalWidth > 0), `Sponsor QR image ${index} broken`);
+  }
+  assert(await page.getByRole("heading", { name: "自愿赞助声明" }).isVisible(), "Sponsor pledge missing");
+  await page.screenshot({ path: join(SHOTS, "sponsor-1440.png"), fullPage: true });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.waitForTimeout(120);
+  assert(!await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), "Sponsor 375px horizontal overflow");
+  await page.screenshot({ path: join(SHOTS, "sponsor-375.png"), fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole("link", { name: "返回乐园" }).click();
+  await page.waitForSelector(".game-list");
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator("[data-game='new-life']").click();
@@ -269,7 +293,7 @@ try {
   await touchContext.close();
 
   assert(errors.length === 0, errors.join("\n"));
-  console.log(`PLATFORM VERIFY OK: five clicked entries, SPA return, 375/768/1024/1440 layouts, Sound Island full session + ${audioAudit.count} audio files + offline reload, tablet multi-touch + pointer capture + release stop, zero console/HTTP errors. Root resources: ${metrics.resources}.`);
+  console.log(`PLATFORM VERIFY OK: five clicked entries, sponsor page (3 tiers + QR + pledge, 1440/375), SPA return, 375/768/1024/1440 layouts, Sound Island full session + ${audioAudit.count} audio files + offline reload, tablet multi-touch + pointer capture + release stop, zero console/HTTP errors. Root resources: ${metrics.resources}.`);
 } catch (error) {
   if (errors.length) console.error(`Browser diagnostics:\n${errors.join("\n")}`);
   throw error;

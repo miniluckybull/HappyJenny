@@ -3,6 +3,7 @@ import { Link, Route, Routes } from "react-router";
 import Home from "./pages/Home";
 
 const SpaceAdventure = lazy(() => import("./pages/SpaceAdventure"));
+const Sponsor = lazy(() => import("./pages/Sponsor"));
 
 function GameLoading() {
   return <div className="not-found" role="status"><p>正在准备星际飞船，请稍候……</p></div>;
@@ -24,6 +25,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/space-adventure" element={<Suspense fallback={<GameLoading />}><SpaceAdventure /></Suspense>} />
+      <Route path="/sponsor" element={<Suspense fallback={<div className="not-found" role="status"><p>正在打开补给站……</p></div>}><Sponsor /></Suspense>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

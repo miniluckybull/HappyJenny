@@ -21,6 +21,8 @@
 - 线上地址: **https://happyjenny.ardorbot.com/**（Let's Encrypt 证书，Caddy 自动续期；服务器为腾讯云硅谷节点，免 ICP 备案）
 - DNS: 阿里云 DNS A 记录 happyjenny → 170.106.66.64（已添加）
 - 已知体验问题: 中国大陆 → 硅谷带宽实测约 87 KB/s，《星际大冒险》3MB 飞船资源首次加载约 35–60 秒；Service Worker 缓存后二次访问快。局域网实例不受影响。如需提速可考虑港节点服务器或 CDN。
+- 自愿赞助页: `/sponsor`（🍦2元棒冰 / 🧋8元奶茶 / ☕18元咖啡，个人收款码），首页游戏列表下方有入口。收款码图片: `public/images/sponsor-wechat.png` / `sponsor-alipay.png`。设计说明见 `docs/plans/2026-11-26-sponsor-page-design.md`。
+- 待办（港机迁移）: 采购腾讯云港节点（优选精品BGP）后仅迁移 happyjenny：新机部署 → SMOKE_RESOLVE 预验证 → 阿里云 DNS A 记录切港机 IP（先调低 TTL）。硅谷机器保留其他站点（inji/b/p.ardorbot.com、dsh.rangubot.com），可回滚。
 
 验证：
 

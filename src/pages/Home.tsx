@@ -100,6 +100,15 @@ export default function Home() {
             </GameLink>
           ))}
         </div>
+        <Link className="sponsor-entry" to="/sponsor" data-sponsor="treat" aria-label="打开自愿赞助页">
+          <span className="sponsor-emoji" aria-hidden="true">🍦</span>
+          <span className="game-copy">
+            <strong>请作者吃根棒冰</strong>
+            <span>自愿赞助，让乐园一直免费、无广告。</span>
+          </span>
+          <span className="game-tag">自愿赞助</span>
+          <ArrowUpRight className="game-arrow" size={24} aria-hidden="true" />
+        </Link>
       </main>
 
       <footer className="platform-note page-shell">
