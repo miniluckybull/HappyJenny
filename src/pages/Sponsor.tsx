@@ -18,7 +18,6 @@ const TIERS: Tier[] = [
 
 const QR_CODES = [
   { src: "/images/sponsor-wechat.png", label: "微信赞赏" },
-  { src: "/images/sponsor-alipay.png", label: "支付宝赞赏" },
 ];
 
 const PLEDGE = [

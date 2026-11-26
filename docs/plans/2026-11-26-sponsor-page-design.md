@@ -27,8 +27,7 @@ HappyJenny 主打免费、无广告、无有害信息。商业化采用**纯自�
 
 ## 收款码
 
-- 文件：`public/images/sponsor-wechat.png`、`public/images/sponsor-alipay.png`（当前为占位图，收到用户真实收款码后原路径覆盖）。
-- 渠道以用户实际提供为准，`Sponsor.tsx` 的 `QR_CODES` 数组可裁剪。
+- 文件：`public/images/sponsor-wechat.png`（用户真实微信收款码，640px PNG）。当前仅微信渠道；未来加支付宝只需在 `Sponsor.tsx` 的 `QR_CODES` 数组补一项并放置对应图片。
 - 个人收款码无法限定金额，页面明示"扫码后金额随意，档位只是心意参考"。
 
 ## 验证
