@@ -1,0 +1,16 @@
+[Unit]
+Description=HappyJenny game platform (static server)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=@DIR@
+ExecStart=@NODE@ @DIR@/server.mjs
+Environment=PORT=@PORT@
+Environment=ALLOW_NET=@ALLOW@
+Environment=NODE_ENV=production
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

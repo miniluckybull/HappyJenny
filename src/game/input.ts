@@ -40,6 +40,8 @@ export class Input {
   private touchAimOrigin = { x: 0, y: 0 };
   private virtualX = 0;
   private virtualZ = 0;
+  private touchMoveX = 0;
+  private touchMoveZ = 0;
 
   /** Listener teardown — collected at construction so dispose() can unwind every subscription. */
   private unsubscribe: Array<() => void> = [];
@@ -108,13 +110,14 @@ export class Input {
         }
       } else if (t.identifier === this.touchMoveId) {
         // left stick: push up = forward (+moveZ), push right = right (+moveX), exactly matching WASD
-        this.moveX = clamp((t.clientX - this.touchMoveOrigin.x) / 60, -1, 1);
-        this.moveZ = clamp(-(t.clientY - this.touchMoveOrigin.y) / 60, -1, 1);
+        this.touchMoveX = clamp((t.clientX - this.touchMoveOrigin.x) / 60, -1, 1);
+        this.touchMoveZ = clamp(-(t.clientY - this.touchMoveOrigin.y) / 60, -1, 1);
+        this.recomputeAxes();
       } else if (t.identifier === this.touchAimId) {
         const sx = INPUT_CONFIG.MOUSE_SENS_X * (INPUT_CONFIG.INVERT_X ? -1 : 1);
         const sy = INPUT_CONFIG.MOUSE_SENS_Y * (INPUT_CONFIG.INVERT_Y ? -1 : 1);
-        this.yawDelta -= (t.clientX - this.touchAimOrigin.x) * sx * 0.5;
-        this.pitchDelta += -(t.clientY - this.touchAimOrigin.y) * sy * 0.5;
+        this.yawDelta -= (t.clientX - this.touchAimOrigin.x) * sx * 0.85;
+        this.pitchDelta += -(t.clientY - this.touchAimOrigin.y) * sy * 0.85;
         this.touchAimOrigin = { x: t.clientX, y: t.clientY };
       }
     }
@@ -125,7 +128,9 @@ export class Input {
     for (const t of Array.from(e.changedTouches)) {
       if (t.identifier === this.touchMoveId) {
         this.touchMoveId = null;
-        this.recomputeAxes(); // fall back to whatever the keyboard still holds (usually nothing)
+        this.touchMoveX = 0;
+        this.touchMoveZ = 0;
+        this.recomputeAxes(); // fall back to the other independent inputs
       } else if (t.identifier === this.touchAimId) {
         this.touchAimId = null;
       }
@@ -138,13 +143,16 @@ export class Input {
     this.touchAimId = null;
     this.virtualX = 0;
     this.virtualZ = 0;
+    this.touchMoveX = 0;
+    this.touchMoveZ = 0;
     this.yawDelta = 0;
     this.pitchDelta = 0;
     this.recomputeAxes();
   }
 
   private recomputeAxes(): void {
-    let x = this.virtualX, z = this.virtualZ;
+    let x = this.virtualX + this.touchMoveX;
+    let z = this.virtualZ + this.touchMoveZ;
     for (const code of this.held) {
       const m = KEYMAP[code];
       if (m) {

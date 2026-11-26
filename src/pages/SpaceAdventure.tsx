@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import "../space-adventure.css";
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Award, BookOpen, Check, ChevronRight,
-  Compass, Flag, Gauge, Home as HomeIcon, Map, Pause, Play, Rocket, RotateCcw,
+  Compass, Flag, Gauge, Home as HomeIcon, Map as MapIcon, Pause, Play, Rocket, RotateCcw,
   ScanLine, Shield, Sparkles, Volume2, VolumeX, X,
 } from "lucide-react";
 import { startGame, stopGame } from "@/game/boot";
@@ -37,10 +37,38 @@ function IconButton({ label, children, onClick, active = false }: { label: strin
   return <button className={`icon-button ${active ? "active" : ""}`} onClick={onClick} aria-label={label} title={label}>{children}<span>{label}</span></button>;
 }
 
-function HoldButton({ label, children, x, z, handle }: { label: string; children: ReactNode; x: number; z: number; handle: React.RefObject<GameHandle | null> }) {
-  const stop = () => handle.current?.setVirtualMove(0, 0);
+function HoldButton({ label, hint, children, x, z, onChange }: {
+  label: string;
+  hint: string;
+  children: ReactNode;
+  x: number;
+  z: number;
+  onChange: (pointerId: number, x: number, z: number, active: boolean) => void;
+}) {
+  const [pressed, setPressed] = useState(false);
+  const stop = (e: React.PointerEvent<HTMLButtonElement>) => {
+    setPressed(false);
+    onChange(e.pointerId, x, z, false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
   return (
-    <button className="hold-button" aria-label={label} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); handle.current?.setVirtualMove(x, z); }} onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop}>
+    <button
+      type="button"
+      className={`hold-button ${pressed ? "pressed" : ""}`}
+      aria-label={label}
+      title={hint}
+      data-direction={label}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setPressed(true);
+        onChange(e.pointerId, x, z, true);
+      }}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onLostPointerCapture={(e) => { setPressed(false); onChange(e.pointerId, x, z, false); }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
       {children}
     </button>
   );
@@ -55,22 +83,55 @@ function ProgressDots({ ui }: { ui: UIState }) {
 export default function SpaceAdventure() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const handle = useRef<GameHandle | null>(null);
+  const virtualPointers = useRef(new Map<number, { x: number; z: number }>());
   const [ui, setUi] = useState<UIState | null>(null);
   const [panel, setPanel] = useState<Panel>("none");
+  const [controlReset, setControlReset] = useState(0);
+  const [touchMode] = useState(() => window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0);
+
+  const clearVirtualMoves = () => {
+    virtualPointers.current.clear();
+    handle.current?.setVirtualMove(0, 0);
+    setControlReset((value) => value + 1);
+  };
+  const changeVirtualMove = (pointerId: number, x: number, z: number, active: boolean) => {
+    if (active) virtualPointers.current.set(pointerId, { x, z });
+    else virtualPointers.current.delete(pointerId);
+    let moveX = 0;
+    let moveZ = 0;
+    for (const direction of virtualPointers.current.values()) {
+      moveX += direction.x;
+      moveZ += direction.z;
+    }
+    handle.current?.setVirtualMove(Math.max(-1, Math.min(1, moveX)), Math.max(-1, Math.min(1, moveZ)));
+  };
 
   useEffect(() => {
     document.body.classList.add("space-game-active");
-    if (!canvasRef.current) return () => document.body.classList.remove("space-game-active");
-    handle.current = startGame(canvasRef.current, setUi);
+    const onVisibilityChange = () => { if (document.hidden) clearVirtualMoves(); };
+    window.addEventListener("blur", clearVirtualMoves);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    if (canvasRef.current) handle.current = startGame(canvasRef.current, setUi);
     return () => {
+      window.removeEventListener("blur", clearVirtualMoves);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      virtualPointers.current.clear();
+      handle.current?.setVirtualMove(0, 0);
       stopGame();
       handle.current = null;
       document.body.classList.remove("space-game-active");
     };
   }, []);
 
+  useEffect(() => { clearVirtualMoves(); }, [ui?.screen, ui?.mode]);
+
   if (!ui) return <div id="game-root"><canvas id="game-canvas" ref={canvasRef} /><div className="loading-screen"><Rocket className="spin-slow" /><strong>正在准备星际飞船…</strong></div></div>;
   const current = PLANET_BY_ID[ui.currentPlanet] ?? PLANET_BY_ID.earth;
+  const touchPrompt = ui.prompt
+    .replaceAll("E ·", "互动 ·")
+    .replace("W 加速 · S 刹车 · A/D 转向", "方向按钮驾驶")
+    .replaceAll("WASD", "方向按钮")
+    .replace("Q 扫描", "扫描");
   const act = (fn: () => void) => { fn(); };
   const openPanel = (next: Panel) => setPanel(panel === next ? "none" : next);
 
@@ -114,7 +175,7 @@ export default function SpaceAdventure() {
 
           <div className="top-progress glass"><span>知识航海日志</span><ProgressDots ui={ui} /><b>{ui.flags.length} / 8</b></div>
           <div className="hud-actions">
-            <IconButton label="星球导航" onClick={() => openPanel("map")} active={panel === "map"}><Map /></IconButton>
+            <IconButton label="星球导航" onClick={() => openPanel("map")} active={panel === "map"}><MapIcon /></IconButton>
             <IconButton label="学习日志" onClick={() => openPanel("log")} active={panel === "log"}><BookOpen /></IconButton>
             <IconButton label={ui.muted ? "开启声音" : "静音"} onClick={() => handle.current?.toggleMute()}>{ui.muted ? <VolumeX /> : <Volume2 />}</IconButton>
             <IconButton label="暂停" onClick={() => handle.current?.togglePause()}><Pause /></IconButton>
@@ -132,17 +193,19 @@ export default function SpaceAdventure() {
             </>}
           </div>
 
-          {ui.prompt && <div className="action-prompt">{ui.prompt}</div>}
-          <div className="desktop-controls">{ui.mode === "space" ? "W 加速  S 刹车  A/D 转向  E 着陆" : "WASD 移动  Q 扫描  E 互动  拖动鼠标转视角"}</div>
+          {ui.prompt && <div className="action-prompt">{touchMode ? touchPrompt : ui.prompt}</div>}
+          <div className="desktop-controls">{touchMode
+            ? (ui.mode === "space" ? "方向按钮驾驶  互动按钮着陆" : "方向按钮移动  扫描与互动  拖动画面转视角")
+            : (ui.mode === "space" ? "W 加速  S 刹车  A/D 转向  E 着陆" : "WASD 移动  Q 扫描  E 互动  拖动鼠标转视角")}</div>
           <div className="quick-actions">
-            {ui.mode !== "space" && <button className="round-action scan" onClick={() => handle.current?.scan()}><ScanLine /><span>扫描 Q</span></button>}
-            <button className="round-action interact" onClick={() => handle.current?.interact()}><Sparkles /><span>互动 E</span></button>
+            {ui.mode !== "space" && <button className="round-action scan" onClick={() => handle.current?.scan()}><ScanLine /><span>{touchMode ? "扫描" : "扫描 Q"}</span></button>}
+            <button className="round-action interact" onClick={() => handle.current?.interact()}><Sparkles /><span>{touchMode ? "互动" : "互动 E"}</span></button>
           </div>
-          <div className="mobile-dpad">
-            <HoldButton label="向前" x={0} z={1} handle={handle}><ArrowUp /></HoldButton>
-            <HoldButton label="向左" x={-1} z={0} handle={handle}><ArrowLeft /></HoldButton>
-            <HoldButton label="向后" x={0} z={-1} handle={handle}><ArrowDown /></HoldButton>
-            <HoldButton label="向右" x={1} z={0} handle={handle}><ArrowRight /></HoldButton>
+          <div className="mobile-dpad" aria-label={ui.mode === "space" ? "飞船方向按钮" : "移动方向按钮"}>
+            <HoldButton key={`forward-${controlReset}`} label={ui.mode === "space" ? "加速" : "前进"} hint="按住移动，松开停止" x={0} z={1} onChange={changeVirtualMove}><ArrowUp /></HoldButton>
+            <HoldButton key={`left-${controlReset}`} label={ui.mode === "space" ? "左转" : "左移"} hint="按住转向，松开停止" x={-1} z={0} onChange={changeVirtualMove}><ArrowLeft /></HoldButton>
+            <HoldButton key={`backward-${controlReset}`} label={ui.mode === "space" ? "刹车" : "后退"} hint="按住移动，松开停止" x={0} z={-1} onChange={changeVirtualMove}><ArrowDown /></HoldButton>
+            <HoldButton key={`right-${controlReset}`} label={ui.mode === "space" ? "右转" : "右移"} hint="按住转向，松开停止" x={1} z={0} onChange={changeVirtualMove}><ArrowRight /></HoldButton>
           </div>
         </div>}
 

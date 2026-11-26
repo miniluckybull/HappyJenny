@@ -15,10 +15,12 @@ const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css",
   ".png": "image/png", ".webp": "image/webp", ".json": "application/json",
   ".webmanifest": "application/manifest+json", ".wasm": "application/wasm",
+  ".mp3": "audio/mpeg", ".ttf": "font/ttf", ".svg": "image/svg+xml",
 };
 const server = createServer(async (req, res) => {
   try {
     let raw = decodeURIComponent((req.url || "/").split("?")[0]);
+    if (raw === "/space-adventure") raw = "/index.html";
     if (raw.endsWith("/")) raw += "index.html";
     const file = resolve(DIST, "." + raw);
     if (file !== DIST && !file.startsWith(DIST + sep)) { res.writeHead(403).end(); return; }
@@ -31,8 +33,15 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
 const origin = `http://127.0.0.1:${server.address().port}`;
+// 浏览器发现顺序: CHROMIUM_PATH 显式覆盖 → /usr/bin/chromium (Linux CI) → Playwright 自管浏览器。
+// macOS/Windows 首次使用先运行: npx playwright install chromium
+const executablePath = process.env.CHROMIUM_PATH
+  || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
+if (!existsSync(executablePath)) {
+  throw new Error(`Chromium not found at ${executablePath}. Run "npx playwright install chromium" or set CHROMIUM_PATH.`);
+}
 const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
+  executablePath,
   args: ["--no-sandbox", "--disable-gpu-sandbox", "--use-gl=swiftshader"],
 });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
@@ -43,30 +52,60 @@ const attachChecks = (page, label) => {
   page.on("response", (response) => { if (response.status() >= 400) errors.push(`${label}: ${response.status()} ${response.url()}`); });
 };
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
+const openLauncher = async (page) => {
+  await page.goto(origin, { waitUntil: "networkidle" });
+  await page.locator(".game-list").waitFor();
+};
 
 try {
   const page = await context.newPage();
   attachChecks(page, "platform");
-  await page.goto(origin, { waitUntil: "networkidle" });
+  await openLauncher(page);
   assert((await page.title()).includes("HappyJenny"), "Platform title missing");
-  assert(await page.locator(".game-showcase").count() === 4, "Expected four game entries");
-  const covers = page.locator("img");
+  assert(await page.locator("[data-game]").count() === 5, "Expected five game entries");
+  assert(await page.locator('a[href="./games/new-life/index.html"]').count() === 1, "New Life explicit index entry missing");
+  assert(await page.locator('a[href="./games/sound-island/index.html"]').count() === 1, "Sound Island explicit index entry missing");
+  assert(await page.getByRole("heading", { name: "今天玩什么？", exact: true }).isVisible(), "Simplified launcher heading missing");
+
+  const covers = page.locator(".game-entry img");
   for (let index = 0; index < await covers.count(); index += 1) {
     await covers.nth(index).scrollIntoViewIfNeeded();
     await covers.nth(index).evaluate((image) => image.complete ? undefined : new Promise((resolveLoad) => image.addEventListener("load", resolveLoad, { once: true })));
     assert(await covers.nth(index).evaluate((image) => image.naturalWidth > 0), `Broken cover image ${index}`);
   }
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: join(SHOTS, "platform-desktop.png"), fullPage: true });
   const metrics = await page.evaluate(() => ({
     resources: performance.getEntriesByType("resource").length,
-    horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
     manifest: document.querySelector("link[rel='manifest']")?.getAttribute("href"),
   }));
-  assert(!metrics.horizontalOverflow, "Desktop horizontal overflow");
   assert(metrics.manifest === "./manifest.webmanifest", "PWA manifest missing");
 
-  await page.getByRole("link", { name: "进入乔巴的星际大冒险" }).click();
+  for (const width of [1440, 1024, 768, 375]) {
+    await page.setViewportSize({ width, height: width === 375 ? 812 : 1000 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(120);
+    assert(!await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), `${width}px horizontal overflow`);
+    const entries = await page.locator("[data-game]").evaluateAll((elements) => elements.map((element) => {
+      const rect = element.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, height: rect.height };
+    }));
+    assert(entries.every((entry) => entry.left >= 0 && entry.right <= width && entry.height >= 100), `${width}px game entries clipped or too small`);
+    if (width === 1440 || width === 768 || width === 375) {
+      await page.screenshot({ path: join(SHOTS, `platform-${width}.png`), fullPage: true });
+    }
+  }
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.locator("[data-game='new-life']").click();
+  await page.waitForURL("**/games/new-life/index.html");
+  await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 30000 });
+  assert(await page.getByLabel("自定义角色昵称").isVisible(), "New Life nickname input missing");
+  await page.getByLabel("自定义角色昵称").fill("平台测试");
+  assert((await page.locator("body").innerText()).includes("平台测试"), "New Life nickname did not update");
+  await page.screenshot({ path: join(SHOTS, "new-life.png") });
+
+  await openLauncher(page);
+  await page.locator("[data-game='space-adventure']").click();
+  await page.waitForURL("**/space-adventure");
   await page.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 30000 });
   assert(await page.locator(".title-screen").isVisible(), "Space adventure did not open through platform navigation");
   assert(await page.locator("canvas#game-canvas").isVisible(), "Space adventure canvas missing");
@@ -75,42 +114,165 @@ try {
   await page.waitForSelector(".platform-page");
   assert(!await page.evaluate(() => document.body.classList.contains("space-game-active")), "Game body state leaked into platform");
 
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(200);
-  assert(!await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), "Mobile horizontal overflow");
-  await page.screenshot({ path: join(SHOTS, "platform-mobile.png"), fullPage: true });
-  await page.getByRole("button", { name: "返回顶部" }).click();
+  await page.locator("[data-game='exam-game']").click();
+  await page.waitForFunction(() => window.location.pathname === "/game/");
+  await page.waitForSelector("canvas#game-canvas", { timeout: 30000 });
+  assert((await page.locator("body").innerText()).includes("试卷炸学校"), "Exam game did not render");
+  await page.screenshot({ path: join(SHOTS, "exam-game.png") });
+
+  await openLauncher(page);
+  await page.locator("[data-game='planet-game']").click();
+  await page.waitForFunction(() => window.location.pathname === "/planet-game/");
+  assert((await page.locator("body").innerText()).includes("乘法小星球"), "Planet game did not render");
+  await page.getByText("口诀乐园", { exact: true }).waitFor({ state: "visible", timeout: 30000 });
+  await page.screenshot({ path: join(SHOTS, "planet-game.png") });
+
+  await openLauncher(page);
+  const soundApiRequests = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/api/")) soundApiRequests.push(request.url());
+  });
+  await page.locator("[data-game='sound-island']").click();
+  await page.waitForURL("**/games/sound-island/index.html");
+  await page.locator("#game-title").waitFor();
+  assert(await page.locator(".title-mascot").evaluate((image) => image.complete && image.naturalWidth > 0), "Sound Island scoped mascot failed");
+  assert(await page.locator(".title-map").evaluate((element) => getComputedStyle(element).backgroundImage.includes("/games/sound-island/")), "Sound Island scoped map failed");
+  await page.screenshot({ path: join(SHOTS, "sound-island-title.png") });
+  await page.evaluate(() => navigator.serviceWorker.ready.then((registration) => {
+    if (!registration.scope.endsWith("/games/sound-island/")) throw new Error(`Unexpected Sound Island SW scope: ${registration.scope}`);
+  }));
+  const audioAudit = await page.evaluate(async () => {
+    const letters = "abcdefghijklmnopqrstuvwxyz".split("");
+    let bytes = 0;
+    for (const letter of letters) {
+      const response = await fetch(`/games/sound-island/assets/phonemes/${letter}.mp3`);
+      if (!response.ok) throw new Error(`Phoneme ${letter}: HTTP ${response.status()}`);
+      const data = await response.arrayBuffer();
+      if (data.byteLength < 1000) throw new Error(`Phoneme ${letter}: empty audio`);
+      bytes += data.byteLength;
+    }
+    return { count: letters.length, bytes };
+  });
+  assert(audioAudit.count === 26, "Not all phoneme audio files were audited");
+
+  await page.getByRole("button", { name: /开始今天的 5 分钟/ }).click();
+  await page.locator("#task-heading").waitFor();
+  await page.getByRole("button", { name: "关闭声音" }).click();
+  await page.getByTestId("pause-button").click();
+  await page.getByRole("button", { name: "继续游戏" }).click();
+  await page.getByRole("button", { name: "选择字母 n", exact: true }).click();
+  await page.getByRole("button", { name: "选择字母 s", exact: true }).click();
+  assert(await page.locator(".letter-tile.hinted").count() === 1, "Two mistakes should reveal one stable hint");
+  await page.getByRole("button", { name: "选择字母 m", exact: true }).click();
+  await page.getByTestId("next-task").click();
+  await page.getByRole("button", { name: "选择字母 a", exact: true }).click();
+  await page.getByTestId("next-task").click();
+  for (const word of ["map", "mat", "pin", "sun"]) {
+    for (const letter of word) {
+      await page.getByRole("button", { name: `选择字母 ${letter}`, exact: true }).click();
+    }
+    await page.getByTestId("blend-button").click();
+    await page.getByTestId("next-task").waitFor();
+    await page.getByTestId("next-task").click();
+  }
+  await page.locator("#result-heading").waitFor();
+  assert((await page.locator("body").innerText()).includes("完成 6 个挑战"), "Sound Island full session did not finish");
+  await page.screenshot({ path: join(SHOTS, "sound-island-result.png") });
+  await page.waitForFunction(() => {
+    const raw = localStorage.getItem("sound-island-progress-v1");
+    if (!raw) return false;
+    const progress = JSON.parse(raw);
+    return progress.sessions === 1 && progress.stars === 6 && progress.totalMappings === 14;
+  });
+
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("#game-title").waitFor();
+  assert((await page.locator("body").innerText()).includes("已收集 6 颗星星"), "Sound Island local progress did not survive reload");
+  await page.getByRole("button", { name: "家长观察" }).click();
+  assert(await page.getByText("学习记录已保存在本机", { exact: true }).isVisible(), "Static local-save status missing");
+  assert(await page.getByText("同一浏览器自动接续；静态版本不上传学习记录。", { exact: true }).isVisible(), "Static privacy copy missing");
+  assert(/1\s*组/.test(await page.locator(".parent-metrics").innerText()), "Parent dashboard session count incorrect");
+  await page.getByRole("button", { name: "返回小岛" }).click();
+
+  for (const width of [375, 430]) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.waitForTimeout(120);
+    assert(!await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), `Sound Island ${width}px horizontal overflow`);
+    const smallTargets = await page.evaluate(() => [...document.querySelectorAll("button, a")].filter((element) => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return style.visibility !== "hidden" && style.display !== "none" && rect.width > 0 && rect.height > 0 && (rect.width < 44 || rect.height < 44);
+    }).map((element) => ({ text: element.textContent, width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height })));
+    assert(smallTargets.length === 0, `Sound Island ${width}px targets below 44px: ${JSON.stringify(smallTargets)}`);
+  }
+  await page.screenshot({ path: join(SHOTS, "sound-island-mobile.png"), fullPage: true });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("#game-title").waitFor();
+  await context.setOffline(true);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#game-title").waitFor();
+  await context.setOffline(false);
+  const cacheKeys = await page.evaluate(() => caches.keys());
+  assert(cacheKeys.some((key) => key.startsWith("sound-island-")), "Sound Island offline cache missing");
+  assert(cacheKeys.some((key) => key.startsWith("happyjenny-")), "Sound Island SW deleted the platform cache");
+  assert(soundApiRequests.length === 0, `Static Sound Island called unavailable APIs: ${soundApiRequests.join(", ")}`);
   await page.close();
 
-  const newLife = await context.newPage();
-  attachChecks(newLife, "new-life");
-  await newLife.goto(`${origin}/games/new-life/`, { waitUntil: "networkidle" });
-  await newLife.waitForFunction(() => window.__GAME_READY__ === true, null, { timeout: 30000 });
-  assert(await newLife.getByLabel("自定义角色昵称").isVisible(), "New Life nickname input missing");
-  await newLife.getByLabel("自定义角色昵称").fill("平台测试");
-  assert((await newLife.locator("body").innerText()).includes("平台测试"), "New Life nickname did not update");
-  await newLife.screenshot({ path: join(SHOTS, "new-life.png") });
-  await newLife.close();
+  const touchContext = await browser.newContext({
+    viewport: { width: 1024, height: 768 },
+    deviceScaleFactor: 1,
+    hasTouch: true,
+    isMobile: true,
+  });
+  const touchPage = await touchContext.newPage();
+  attachChecks(touchPage, "tablet");
+  await touchPage.goto(`${origin}/space-adventure?verify=1`, { waitUntil: "networkidle" });
+  await touchPage.waitForFunction(() => window.__GAME_READY__ === true && window.__chopperTest, null, { timeout: 30000 });
+  assert(await touchPage.evaluate(() => window.__chopperTest.snapshot().quality === "low"), "Touch device did not default to low quality");
+  await touchPage.getByRole("button", { name: "开始星际冒险", exact: true }).click();
+  await touchPage.evaluate(() => window.__chopperTest.land("earth"));
+  await touchPage.waitForFunction(() => window.__gameProbe?.().mode === "surface");
+  await touchPage.locator(".mobile-dpad").waitFor({ state: "visible" });
+  const directionSizes = await touchPage.locator(".hold-button").evaluateAll((buttons) => buttons.map((button) => {
+    const rect = button.getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  }));
+  assert(directionSizes.length === 4 && directionSizes.every((size) => size.width >= 58 && size.height >= 58), "Tablet direction buttons are not large enough");
 
-  const exam = await context.newPage();
-  attachChecks(exam, "exam");
-  await exam.goto(`${origin}/game/`, { waitUntil: "networkidle" });
-  await exam.waitForSelector("canvas#game-canvas", { timeout: 30000 });
-  assert((await exam.locator("body").innerText()).includes("试卷炸学校"), "Exam game did not render");
-  await exam.screenshot({ path: join(SHOTS, "exam-game.png") });
-  await exam.close();
+  const forward = await touchPage.getByRole("button", { name: "前进", exact: true }).boundingBox();
+  const right = await touchPage.getByRole("button", { name: "右移", exact: true }).boundingBox();
+  assert(forward && right, "Tablet direction buttons missing");
+  const point = (box, id) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2, id });
+  const before = await touchPage.evaluate(() => window.__gameProbe());
+  const cdp = await touchContext.newCDPSession(touchPage);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point(forward, 1), point(right, 2)] });
+  await touchPage.waitForTimeout(700);
+  assert(await touchPage.locator(".hold-button.pressed").count() === 2, "Two simultaneous touches did not stay pressed");
+  const moved = await touchPage.evaluate(() => window.__gameProbe());
+  assert(Math.hypot(moved.x - before.x, moved.z - before.z) > 0.1, "Multi-touch direction buttons did not move Chopper");
 
-  const planet = await context.newPage();
-  attachChecks(planet, "planet");
-  await planet.goto(`${origin}/planet-game/`, { waitUntil: "networkidle" });
-  assert((await planet.locator("body").innerText()).includes("乘法小星球"), "Planet game did not render");
-  assert(await planet.getByText("口诀乐园", { exact: true }).isVisible(), "Planet game menu missing");
-  await planet.screenshot({ path: join(SHOTS, "planet-game.png") });
-  await planet.close();
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: 510, y: 350, id: 1 }, { x: 550, y: 350, id: 2 }],
+  });
+  await touchPage.waitForTimeout(250);
+  assert(await touchPage.locator(".hold-button.pressed").count() === 2, "Sliding outside released pointer-captured buttons");
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await touchPage.waitForTimeout(120);
+  assert(await touchPage.locator(".hold-button.pressed").count() === 0, "Touch release left a direction button pressed");
+  const stopped = await touchPage.evaluate(() => window.__gameProbe());
+  await touchPage.waitForTimeout(450);
+  const later = await touchPage.evaluate(() => window.__gameProbe());
+  assert(Math.hypot(later.x - stopped.x, later.z - stopped.z) < 0.02, "Chopper kept moving after all touches ended");
+  await touchPage.screenshot({ path: join(SHOTS, "space-adventure-tablet.png") });
+  await touchContext.close();
 
   assert(errors.length === 0, errors.join("\n"));
-  console.log(`PLATFORM VERIFY OK: four games, SPA return, covers, desktop/mobile, PWA manifest, zero console/HTTP errors. Root resources: ${metrics.resources}.`);
+  console.log(`PLATFORM VERIFY OK: five clicked entries, SPA return, 375/768/1024/1440 layouts, Sound Island full session + ${audioAudit.count} audio files + offline reload, tablet multi-touch + pointer capture + release stop, zero console/HTTP errors. Root resources: ${metrics.resources}.`);
+} catch (error) {
+  if (errors.length) console.error(`Browser diagnostics:\n${errors.join("\n")}`);
+  throw error;
 } finally {
   await browser.close();
   server.close();

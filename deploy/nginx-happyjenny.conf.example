@@ -1,0 +1,37 @@
+# HappyJenny nginx 配置示例（需要 sudo 时改用本方案，替换 systemd 用户服务）。
+# 安装: sudo cp nginx-happyjenny.conf.example /etc/nginx/sites-available/happyjenny
+#       sudo ln -s /etc/nginx/sites-available/happyjenny /etc/nginx/sites-enabled/
+#       sudo nginx -t && sudo systemctl reload nginx
+server {
+    listen 8095;
+    listen [::]:8095;
+    server_name _;
+
+    root /home/yq/happyjenny/dist;
+    index index.html;
+
+    # 与内网门户一致的局域网访问控制；公网部署时删除或改为防火墙控制。
+    allow 192.168.0.0/24;
+    allow 127.0.0.1;
+    deny all;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_comp_level 5;
+    gzip_types text/plain text/css text/xml application/json application/javascript application/xml+rss image/svg+xml application/manifest+json application/wasm;
+
+    # 带哈希的构建产物长缓存
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+    # 入口与 SW 不缓存，保证更新即时生效
+    location = /index.html { add_header Cache-Control "no-cache"; }
+    location = /sw.js { add_header Cache-Control "no-cache"; }
+    location = /manifest.webmanifest { add_header Cache-Control "no-cache"; }
+
+    # SPA 回退（/space-adventure 等前端路由）；其余游戏目录各有 index.html
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

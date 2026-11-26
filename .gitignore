@@ -28,3 +28,13 @@ verification-shots
 
 # Local build cleanup history
 .game-build-files.json
+
+# Nested app dependencies, secrets and verification artifacts
+.env
+.env.*
+!.env.example
+test-results
+playwright-report
+.checks
+.jobs
+.playwright-cli

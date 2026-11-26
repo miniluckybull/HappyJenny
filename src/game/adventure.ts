@@ -109,6 +109,8 @@ export class Adventure {
     this.shipRig.add(this.shipModel);
     this.chopper.group.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = true; });
     this.loadSave();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === "high" ? 1.75 : 1));
+    this.renderer.shadowMap.enabled = this.quality === "high";
     this.buildSolarSystem();
     this.shipRig.position.copy(this.planets.get("earth")!.group.position).add(new THREE.Vector3(0, 0.7, 8));
     this.shipYaw = 0;
@@ -148,7 +150,9 @@ export class Adventure {
   }
 
   private loadSave(): void {
-    const fallback: SaveData = { version: 1, learned: this.learned, caves: [], flags: [], muted: false, quality: "high" };
+    const touchDevice = window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+    const defaultQuality = touchDevice || window.innerWidth <= 760 ? "low" : "high";
+    const fallback: SaveData = { version: 1, learned: this.learned, caves: [], flags: [], muted: false, quality: defaultQuality };
     const save = storage.get<SaveData>(SAVE_KEY, fallback);
     if (save && save.version === 1) {
       for (const p of PLANETS) {
