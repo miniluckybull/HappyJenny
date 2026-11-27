@@ -10,24 +10,24 @@
 - 地址: **http://192.168.0.191:8095/**
 - 访问控制: 仅放行 192.168.0.0/24 与回环（与内网门户策略一致）
 
-### 2. 公网实例（已上线 ✅ 2026-11-26）
+### 2. 公网实例（阿里云港节点 ✅ 2026-11-27 迁移上线）
 
-- 服务器: inji-server = root@170.106.66.64（Debian 12，腾讯云）
-- 目录: /opt/happyjenny（dist/ + server.mjs）
-- 服务: systemd 系统服务 `happyjenny`（enabled，重启自动拉起），端口 8095
-- 8095 被腾讯云安全组拦截（仅放行 22/80/443），公网流量统一走现有 Caddy 边缘
-- Caddy（docker: slimlight-caddy）已追加站点块: `happyjenny.ardorbot.com → reverse_proxy 172.17.0.1:8095`
-- 配置备份: /opt/slimlight/Caddyfile.bak-happyjenny-*；既有站点（inji/b/p.ardorbot.com、dsh.rangubot.com）已验证不受影响
-- 线上地址: **https://happyjenny.ardorbot.com/**（Let's Encrypt 证书，Caddy 自动续期；服务器为腾讯云硅谷节点，免 ICP 备案）
-- DNS: 阿里云 DNS A 记录 happyjenny → 170.106.66.64（已添加）
-- 已知体验问题: 中国大陆 → 硅谷带宽实测约 87 KB/s，《星际大冒险》3MB 飞船资源首次加载约 35–60 秒；Service Worker 缓存后二次访问快。局域网实例不受影响。如需提速可考虑港节点服务器或 CDN。
-- 自愿赞助页: `/sponsor`（🍦2元棒冰 / 🧋8元奶茶 / ☕18元咖啡，个人收款码），首页游戏列表下方有入口。收款码图片: `public/images/sponsor-wechat.png` / `sponsor-alipay.png`。设计说明见 `docs/plans/2026-11-26-sponsor-page-design.md`。
-- 待办（港机迁移）: 采购腾讯云港节点（优选精品BGP）后仅迁移 happyjenny：新机部署 → SMOKE_RESOLVE 预验证 → 阿里云 DNS A 记录切港机 IP（先调低 TTL）。硅谷机器保留其他站点（inji/b/p.ardorbot.com、dsh.rangubot.com），可回滚。
+- 服务器: hk-happyjenny = root@47.243.239.7（阿里云轻量应用服务器，中国香港，Ubuntu 24.04，2C8G/200Mbps 峰值，到期 2028-11-27）
+- 目录: /opt/happyjenny（dist/ + server.mjs），Node v18.19.1（apt）
+- 服务: systemd 系统服务 `happyjenny`（enabled），端口 8095（仅本机，防火墙只放行 22/80/443）
+- 边缘: apt Caddy 2.6.2，`/etc/caddy/Caddyfile`。**与 dsh.rangubot.com 共用同一 Caddyfile**（另一会话并行迁移 dsh 到本机）——修改必须合并保留双方站点块，禁止整文件覆盖；服务器留有 `/etc/caddy/README-MERGE.txt` 警示与历史备份
+- 证书: 迁移时从硅谷桥接（`/etc/caddy/certs/happyjenny.*`，有效期 2027-02-24）；**待办：转 Caddy 自动续期**（去掉 happyjenny 块的 tls 行后 reload；需先与 dsh 迁移会话协调，避免再被覆盖）
+- 网络调优: BBR + fq（`/etc/sysctl.d/99-bbr.conf`）。港机默认国际路由白天丢包约 20%，CUBIC 下单连接仅 74KB/s，BBR 后 913KB/s（3MB 资源 3.4s），4 并发合计约 5.6MB/s
+- 线上地址: **https://happyjenny.ardorbot.com/**（免 ICP 备案）
+- DNS: 阿里云 DNS A 记录 happyjenny → 47.243.239.7（TTL 600，2026-11-27 切换）
+- 回滚: 硅谷 inji-server 的 happyjenny 服务与 Caddy 块仍保留；回滚 = DNS A 记录改回 170.106.66.64（注意硅谷证书桥接后不再自动续期，回滚窗口受证书有效期约束）
+- 自愿赞助页: `/sponsor`（🍦2元棒冰 / 🧋8元奶茶 / ☕18元咖啡，微信个人收款码），首页游戏列表下方有入口。收款码图片: `public/images/sponsor-wechat.png`。设计说明见 `docs/plans/2026-11-26-sponsor-page-design.md`。
+- 历史: 2026-11-26 首发于腾讯云硅谷（170.106.66.64），大陆晚高峰实测约 87KB/s、3MB 资源加载 35–60s，故迁港。
 
 验证：
 
 ```bash
-dig +short happyjenny.ardorbot.com        # 应返回 170.106.66.64
+dig +short happyjenny.ardorbot.com        # 应返回 47.243.239.7
 curl -sI https://happyjenny.ardorbot.com  # 应为 200
 ./deploy/check-live.sh                    # 全入口 HTTPS 冒烟
 ```
@@ -40,8 +40,8 @@ npm ci   # 首次
 # 局域网实例
 ./deploy/deploy.sh yq 8095
 
-# 公网实例（系统服务 + 关闭 IP 白名单，访问控制交给安全组/Caddy）
-MODE=system REMOTE_DIR=/opt/happyjenny CHECK_HOST=127.0.0.1 ALLOW_NET= ./deploy/deploy.sh inji-server 8095
+# 公网实例（系统服务 + 关闭 IP 白名单，访问控制交给防火墙/Caddy）
+MODE=system REMOTE_DIR=/opt/happyjenny CHECK_HOST=127.0.0.1 ALLOW_NET= ./deploy/deploy.sh hk-happyjenny 8095
 ```
 
 脚本流程: 生产构建 → rsync dist 与 server.mjs → 安装/重启 systemd 服务 → curl 验证全部入口。
@@ -55,13 +55,13 @@ MODE=system 时部署脚本自动在服务器本机（127.0.0.1）执行 curl �
 - `nginx-happyjenny.conf.example`: nginx 备选方案。
 - `check-live.sh`: 线上 HTTPS 全入口冒烟。
 
-## Caddy 管理（公网边缘）
+## Caddy 管理（公网边缘，港机）
 
 ```bash
-ssh inji-server
-docker exec slimlight-caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-docker exec slimlight-caddy caddy reload  --config /etc/caddy/Caddyfile --adapter caddyfile
-# 回滚: cp /opt/slimlight/Caddyfile.bak-happyjenny-<时间戳> /opt/slimlight/Caddyfile 后 reload
+ssh hk-happyjenny
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+systemctl reload caddy
+# ⚠️ Caddyfile 与 dsh.rangubot.com 共用：改前备份、合并保留双方站点块，见 /etc/caddy/README-MERGE.txt
 ```
 
 ## 回滚/下线
@@ -69,7 +69,8 @@ docker exec slimlight-caddy caddy reload  --config /etc/caddy/Caddyfile --adapte
 ```bash
 # 局域网
 ssh yq 'systemctl --user disable --now happyjenny; rm ~/.config/systemd/user/happyjenny.service; systemctl --user daemon-reload'
-# 公网
-ssh inji-server 'systemctl disable --now happyjenny'
-# 并从 Caddyfile 移除 happyjenny 块后 reload；文件保留在 /opt/happyjenny
+# 公网回滚到硅谷（DNS A 记录改回 170.106.66.64 即可，硅谷服务仍在）
+# 公网下线
+ssh hk-happyjenny 'systemctl disable --now happyjenny'
+# 并从 Caddyfile 移除 happyjenny 块后 reload（保留 dsh 块）；文件保留在 /opt/happyjenny
 ```
