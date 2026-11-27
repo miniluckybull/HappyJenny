@@ -15,7 +15,7 @@
 - 服务器: hk-happyjenny = root@47.243.239.7（阿里云轻量应用服务器，中国香港，Ubuntu 24.04，2C8G/200Mbps 峰值，到期 2028-11-27）
 - 目录: /opt/happyjenny（dist/ + server.mjs），Node v18.19.1（apt）
 - 服务: systemd 系统服务 `happyjenny`（enabled），端口 8095（仅本机，防火墙只放行 22/80/443）
-- 边缘: apt Caddy 2.6.2，`/etc/caddy/Caddyfile`。**与 dsh.rangubot.com 共用同一 Caddyfile**（另一会话并行迁移 dsh 到本机）——修改必须合并保留双方站点块，禁止整文件覆盖；服务器留有 `/etc/caddy/README-MERGE.txt` 警示与历史备份
+- 边缘: apt Caddy 2.6.2，**分站配置**：主 `/etc/caddy/Caddyfile` 仅 `import /etc/caddy/sites/*.caddy`；happyjenny 站点在 `sites/happyjenny.caddy`，dsh.rangubot.com 在 `sites/dsh.caddy`（另一会话迁移）。各站点只改自己的文件，禁止覆盖主文件或他人文件；服务器留有 `/etc/caddy/README-MERGE.txt` 说明
 - 证书: Caddy 自动续期（Let's Encrypt，2026-11-27 已切换；迁移时曾从硅谷桥接证书实现零停机预验证，桥接文件留存 `/etc/caddy/certs/happyjenny.*` 备用）
 - 网络调优: BBR + fq（`/etc/sysctl.d/99-bbr.conf`）。港机默认国际路由白天丢包约 20%，CUBIC 下单连接仅 74KB/s，BBR 后 913KB/s（3MB 资源 3.4s），4 并发合计约 5.6MB/s
 - 线上地址: **https://happyjenny.ardorbot.com/**（免 ICP 备案）
@@ -59,9 +59,10 @@ MODE=system 时部署脚本自动在服务器本机（127.0.0.1）执行 curl �
 
 ```bash
 ssh hk-happyjenny
+# 只改本站点文件: /etc/caddy/sites/happyjenny.caddy（dsh 在 sites/dsh.caddy，互不覆盖）
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl reload caddy
-# ⚠️ Caddyfile 与 dsh.rangubot.com 共用：改前备份、合并保留双方站点块，见 /etc/caddy/README-MERGE.txt
+# 主 Caddyfile 只有 import 行；约定见 /etc/caddy/README-MERGE.txt
 ```
 
 ## 回滚/下线
