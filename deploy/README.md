@@ -16,7 +16,7 @@
 - 目录: /opt/happyjenny（dist/ + server.mjs），Node v18.19.1（apt）
 - 服务: systemd 系统服务 `happyjenny`（enabled），端口 8095（仅本机，防火墙只放行 22/80/443）
 - 边缘: apt Caddy 2.6.2，`/etc/caddy/Caddyfile`。**与 dsh.rangubot.com 共用同一 Caddyfile**（另一会话并行迁移 dsh 到本机）——修改必须合并保留双方站点块，禁止整文件覆盖；服务器留有 `/etc/caddy/README-MERGE.txt` 警示与历史备份
-- 证书: 迁移时从硅谷桥接（`/etc/caddy/certs/happyjenny.*`，有效期 2027-02-24）；**待办：转 Caddy 自动续期**（去掉 happyjenny 块的 tls 行后 reload；需先与 dsh 迁移会话协调，避免再被覆盖）
+- 证书: Caddy 自动续期（Let's Encrypt，2026-11-27 已切换；迁移时曾从硅谷桥接证书实现零停机预验证，桥接文件留存 `/etc/caddy/certs/happyjenny.*` 备用）
 - 网络调优: BBR + fq（`/etc/sysctl.d/99-bbr.conf`）。港机默认国际路由白天丢包约 20%，CUBIC 下单连接仅 74KB/s，BBR 后 913KB/s（3MB 资源 3.4s），4 并发合计约 5.6MB/s
 - 线上地址: **https://happyjenny.ardorbot.com/**（免 ICP 备案）
 - DNS: 阿里云 DNS A 记录 happyjenny → 47.243.239.7（TTL 600，2026-11-27 切换）
