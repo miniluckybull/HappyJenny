@@ -3,7 +3,7 @@
 // 用法: node server.mjs   (环境变量: PORT / HOST / STATIC_ROOT / ALLOW_NET / METRICS_DIR)
 import { createServer } from "node:http";
 import { readFile, stat, appendFile } from "node:fs/promises";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,24 @@ const EVENTS = new Set(["pv", "game_click", "game_start", "game_complete", "spon
 const GAMES = new Set(["new-life", "space-adventure", "exam-game", "sound-island", "planet-game"]);
 const RATE_LIMIT = 120;
 const RATE_WINDOW_MS = 60_000;
+const RETENTION_DAYS = Number(process.env.METRICS_RETENTION_DAYS || 180);
 const rate = new Map();
+
+// 启动时清理超过保留期的原始事件；聚合数据由日报脚本另行保留。
+function pruneOldMetrics() {
+  const cutoff = Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  let removed = 0;
+  try {
+    for (const name of readdirSync(METRICS_DIR)) {
+      if (!/^\d{4}-\d{2}-\d{2}\.ndjson$/.test(name)) continue;
+      const file = join(METRICS_DIR, name);
+      try {
+        if (statSync(file).mtimeMs < cutoff) { unlinkSync(file); removed += 1; }
+      } catch { /* ignore a single file */ }
+    }
+  } catch { /* metrics dir may not exist yet */ }
+  return removed;
+}
 
 let metricsReady = true;
 let salt = "";
@@ -36,6 +53,8 @@ try {
     salt = randomBytes(32).toString("hex");
     writeFileSync(saltFile, salt, { mode: 0o600 });
   }
+  const removed = pruneOldMetrics();
+  if (removed) console.log(`metrics pruned: ${removed}`);
 } catch (error) {
   metricsReady = false;
   console.error(`metrics disabled: ${error.message}`);
