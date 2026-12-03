@@ -112,7 +112,7 @@ ssh -N -L 8096:127.0.0.1:8096 hk-happyjenny
 # 浏览器打开 http://127.0.0.1:8096/
 ```
 
-- 服务名 `happyjenny-staging`，目录 `/opt/happyjenny-staging`，独立 metrics。
+- 服务名 `happyjenny-staging`，目录 `/opt/happyjenny-staging`，独立 metrics；首次 release `20261203-060259`，用 `--status` 查看当前。
 - 以后有 DNS 权限时：加 `staging.happyjenny.ardorbot.com` A 记录 → `47.243.239.7`，再加 Caddy Basic Auth 反代到 `127.0.0.1:8096`；服务本身不用改。
 
 ### 脚本流程
