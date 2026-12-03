@@ -3,7 +3,7 @@
 set -euo pipefail
 ORIGIN="${1:-https://happyjenny.ardorbot.com}"
 FAIL=0
-for p in / /space-adventure /games/new-life/ /game/ /planet-game/ /manifest.webmanifest /sw.js; do
+for p in / /space-adventure /privacy /games/new-life/ /game/ /planet-game/ /manifest.webmanifest /sw.js; do
   code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 10 "$ORIGIN$p")
   echo "  $code $p"
   [ "$code" = 200 ] || FAIL=1

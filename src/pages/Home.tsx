@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { ArrowUpRight } from "lucide-react";
+import { trackGameClick, trackSponsorClick } from "../lib/analytics";
 
 interface GameInfo {
   id: string;
@@ -56,14 +57,23 @@ const GAMES: GameInfo[] = [
   },
 ];
 
-function GameLink({ game, children }: { game: GameInfo; children: ReactNode }) {
+function withCampaign(href: string, search: string) {
+  const campaign = new URLSearchParams(search).get("c");
+  if (!campaign) return href;
+  const separator = href.includes("?") ? "&" : "?";
+  return `${href}${separator}c=${encodeURIComponent(campaign)}`;
+}
+
+function GameLink({ game, search, children }: { game: GameInfo; search: string; children: ReactNode }) {
+  const href = withCampaign(game.href, search);
   const props = {
     className: "game-entry",
     "aria-label": `开始${game.title}`,
     "data-game": game.id,
+    onClick: () => trackGameClick(game.id),
   };
-  if (game.internal) return <Link {...props} to={game.href}>{children}</Link>;
-  return <a {...props} href={game.href}>{children}</a>;
+  if (game.internal) return <Link {...props} to={href}>{children}</Link>;
+  return <a {...props} href={href}>{children}</a>;
 }
 
 function PlanetMark() {
@@ -71,6 +81,7 @@ function PlanetMark() {
 }
 
 export default function Home() {
+  const { search } = useLocation();
   return (
     <div className="platform-page">
       <header className="site-header page-shell">
@@ -84,7 +95,7 @@ export default function Home() {
         <h1 id="launcher-title">今天玩什么？</h1>
         <div className="game-list">
           {GAMES.map((game) => (
-            <GameLink game={game} key={game.id}>
+            <GameLink game={game} key={game.id} search={search}>
               <img
                 className={game.id === "planet-game" ? "portrait-shot" : ""}
                 src={game.image}
@@ -100,7 +111,7 @@ export default function Home() {
             </GameLink>
           ))}
         </div>
-        <Link className="sponsor-entry" to="/sponsor" data-sponsor="treat" aria-label="打开自愿赞助页">
+        <Link className="sponsor-entry" to={withCampaign("/sponsor", search)} data-sponsor="treat" aria-label="打开自愿赞助页" onClick={() => trackSponsorClick("entry")}>
           <span className="sponsor-emoji" aria-hidden="true">🍦</span>
           <span className="game-copy">
             <strong>请作者吃根棒冰</strong>
@@ -112,7 +123,7 @@ export default function Home() {
       </main>
 
       <footer className="platform-note page-shell">
-        <p>游戏进度只保存在当前浏览器。</p>
+        <p>游戏进度只保存在当前浏览器。 · <Link to="/privacy">隐私说明</Link></p>
       </footer>
     </div>
   );

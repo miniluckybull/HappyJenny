@@ -38,3 +38,6 @@ playwright-report
 .checks
 .jobs
 .playwright-cli
+
+# Runtime analytics data (never commit)
+var/

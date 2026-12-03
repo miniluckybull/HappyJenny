@@ -18,9 +18,10 @@ const MIME = {
   ".mp3": "audio/mpeg", ".ttf": "font/ttf", ".svg": "image/svg+xml",
 };
 const server = createServer(async (req, res) => {
+  if (req.method === "POST" && req.url === "/api/e") { req.resume(); res.writeHead(204, { "cache-control": "no-store" }).end(); return; }
   try {
     let raw = decodeURIComponent((req.url || "/").split("?")[0]);
-    if (raw === "/space-adventure" || raw === "/sponsor") raw = "/index.html";
+    if (raw === "/space-adventure" || raw === "/sponsor" || raw === "/privacy") raw = "/index.html";
     if (raw.endsWith("/")) raw += "index.html";
     const file = resolve(DIST, "." + raw);
     if (file !== DIST && !file.startsWith(DIST + sep)) { res.writeHead(403).end(); return; }
@@ -33,10 +34,10 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
 const origin = `http://127.0.0.1:${server.address().port}`;
-// 浏览器发现顺序: CHROMIUM_PATH 显式覆盖 → /usr/bin/chromium (Linux CI) → Playwright 自管浏览器。
+// 浏览器发现顺序: CHROMIUM_PATH 显式覆盖 → CI 用 Playwright 自管浏览器 → /usr/bin/chromium (Linux) → Playwright 自管浏览器。
 // macOS/Windows 首次使用先运行: npx playwright install chromium
 const executablePath = process.env.CHROMIUM_PATH
-  || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
+  || (!process.env.CI && existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
 if (!existsSync(executablePath)) {
   throw new Error(`Chromium not found at ${executablePath}. Run "npx playwright install chromium" or set CHROMIUM_PATH.`);
 }
@@ -46,9 +47,17 @@ const browser = await chromium.launch({
 });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
 const errors = [];
+// 离线回归期间，浏览器会为“离线时被跳过的分析请求/缓存探测”记录网络错误；
+// 这是预期噪声，只在这段窗口内忽略，不影响真实在线错误。
+let offlineWindow = false;
 const attachChecks = (page, label) => {
   page.on("pageerror", (error) => errors.push(`${label}: ${error.message}`));
-  page.on("console", (message) => { if (message.type() === "error") errors.push(`${label}: ${message.text()}`); });
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    const text = message.text();
+    if (offlineWindow && text.includes("ERR_INTERNET_DISCONNECTED")) return;
+    errors.push(`${label}: ${text}`);
+  });
   page.on("response", (response) => { if (response.status() >= 400) errors.push(`${label}: ${response.status()} ${response.url()}`); });
 };
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
@@ -118,6 +127,18 @@ try {
   await page.getByRole("link", { name: "返回乐园" }).click();
   await page.waitForSelector(".game-list");
 
+  // 隐私说明：路由、承诺文案、移动端布局、返回
+  await page.goto(`${origin}/privacy`, { waitUntil: "networkidle" });
+  await page.getByRole("heading", { name: "隐私说明" }).waitFor();
+  assert(await page.getByText("不识别你是谁").isVisible(), "Privacy promise missing");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.waitForTimeout(120);
+  assert(!await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), "Privacy 375px horizontal overflow");
+  await page.screenshot({ path: join(SHOTS, "privacy-375.png"), fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole("link", { name: "返回乐园" }).click();
+  await page.waitForSelector(".game-list");
+
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator("[data-game='new-life']").click();
   await page.waitForURL("**/games/new-life/index.html");
@@ -155,7 +176,7 @@ try {
   const soundApiRequests = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
-    if (path.startsWith("/api/")) soundApiRequests.push(request.url());
+    if (path.startsWith("/api/") && path !== "/api/e") soundApiRequests.push(request.url());
   });
   await page.locator("[data-game='sound-island']").click();
   await page.waitForURL("**/games/sound-island/index.html");
@@ -234,9 +255,12 @@ try {
   await page.reload({ waitUntil: "networkidle" });
   await page.locator("#game-title").waitFor();
   await context.setOffline(true);
+  offlineWindow = true;
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("#game-title").waitFor();
   await context.setOffline(false);
+  await page.waitForTimeout(300);
+  offlineWindow = false;
   const cacheKeys = await page.evaluate(() => caches.keys());
   assert(cacheKeys.some((key) => key.startsWith("sound-island-")), "Sound Island offline cache missing");
   assert(cacheKeys.some((key) => key.startsWith("happyjenny-")), "Sound Island SW deleted the platform cache");

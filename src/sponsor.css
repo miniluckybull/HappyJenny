@@ -79,7 +79,7 @@
 .qr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 216px)); gap: 22px; }
 .qr-card { margin: 0; }
 .qr-frame { display: block; padding: 12px; background: #fff; }
-.qr-frame img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.qr-frame img { width: 100%; aspect-ratio: 1; object-fit: contain; cursor: pointer; }
 .qr-card figcaption { margin-top: 10px; color: var(--paper-300); font-size: 13px; text-align: center; }
 
 .pledge {

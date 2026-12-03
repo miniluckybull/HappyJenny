@@ -8,6 +8,7 @@ WorkingDirectory=@DIR@
 ExecStart=@NODE@ @DIR@/server.mjs
 Environment=PORT=@PORT@
 Environment=ALLOW_NET=@ALLOW@
+Environment=METRICS_DIR=@METRICS@
 Environment=NODE_ENV=production
 Restart=on-failure
 RestartSec=3

@@ -1,53 +1,320 @@
 #!/usr/bin/env bash
-# 部署 HappyJenny 到远程服务器。
-# 用法: ./deploy/deploy.sh [ssh-host] [port]
+# HappyJenny 版本化部署：releases/<id> + current 软链 + 冒烟 + 失败自动回滚。
+#
+# 用法:
+#   ./deploy/deploy.sh [ssh-host] [port]                 发布新版本（默认）
+#   ./deploy/deploy.sh [ssh-host] [port] --rollback      回滚到上一个版本
+#   ./deploy/deploy.sh [ssh-host] [port] --status        查看版本
+#   ./deploy/deploy.sh [ssh-host] [port] --freeze        冻结部署
+#   ./deploy/deploy.sh [ssh-host] [port] --unfreeze      解冻
+#
 # 环境变量:
-#   REMOTE_DIR  远程目录 (默认 /home/yq/happyjenny)
-#   CHECK_HOST  部署后 curl 验证用的主机 (默认 192.168.0.191)
-#   MODE        user = systemd 用户服务(无需 sudo, 默认); system = 系统服务(需免密 sudo)
-#   ALLOW_NET   访问白名单前缀(逗号分隔); 公网部署设为空串关闭白名单
+#   REMOTE_DIR     远程根目录（默认 /home/yq/happyjenny）
+#   CHECK_HOST     非 system 模式的验证主机（默认 192.168.0.191）
+#   MODE           user（默认）| system
+#   ALLOW_NET      访问白名单（公网部署设为空串）
+#   KEEP_RELEASES  保留版本数（默认 5）
+#   RELEASE_ID     自定义版本号
+#   SKIP_BUILD=1   跳过 npm run build
+#   SIMULATE=1     本地模拟：不需要 ssh，REMOTE_DIR 用本地临时目录
+#   SIM_PORT       模拟端口（默认 18095）
+#
+# 例:
+#   MODE=system REMOTE_DIR=/opt/happyjenny CHECK_HOST=127.0.0.1 ALLOW_NET= \
+#     ./deploy/deploy.sh hk-happyjenny 8095
+#   SIMULATE=1 REMOTE_DIR=/tmp/hj-deploy ./deploy/deploy.sh --release
 set -euo pipefail
-SSH_HOST="${1:-yq}"
-PORT="${2:-8095}"
+
+cd "$(dirname "$0")/.."
+
+ACTION=release
+SIMULATE="${SIMULATE:-0}"
+POSITIONAL=()
+for arg in "$@"; do
+  case "$arg" in
+    --release) ACTION=release ;;
+    --rollback) ACTION=rollback ;;
+    --status) ACTION=status ;;
+    --freeze) ACTION=freeze ;;
+    --unfreeze) ACTION=unfreeze ;;
+    -h|--help) awk 'NR>1 && /^#/ {sub(/^# ?/,""); print; next} NR>1 {exit}' "$0"; exit 0 ;;
+    --*) echo "未知参数: $arg" >&2; exit 2 ;;
+    *) POSITIONAL+=("$arg") ;;
+  esac
+done
+
+SSH_HOST="yq"
+PORT="8095"
+if [ "${#POSITIONAL[@]}" -gt 0 ]; then SSH_HOST="${POSITIONAL[0]}"; fi
+if [ "${#POSITIONAL[@]}" -gt 1 ]; then PORT="${POSITIONAL[1]}"; fi
+
 REMOTE_DIR="${REMOTE_DIR:-/home/yq/happyjenny}"
 CHECK_HOST="${CHECK_HOST:-192.168.0.191}"
 MODE="${MODE:-user}"
 ALLOW_NET="${ALLOW_NET-192.168.0.,127.0.0.1,::1,::ffff:127.0.0.1,::ffff:192.168.0.}"
-cd "$(dirname "$0")/.."
+KEEP_RELEASES="${KEEP_RELEASES:-5}"
+RELEASES="$REMOTE_DIR/releases"
+SIM_PORT="${SIM_PORT:-18095}"
 
-echo "==> 构建生产包"
-npm run build
+log() { printf '==> %s\n' "$*"; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
-echo "==> 上传到 $SSH_HOST:$REMOTE_DIR"
-ssh "$SSH_HOST" "mkdir -p '$REMOTE_DIR'"
-rsync -az --delete dist/ "$SSH_HOST:$REMOTE_DIR/dist/"
-rsync -az deploy/server.mjs "$SSH_HOST:$REMOTE_DIR/server.mjs"
-
-echo "==> 安装/重启 systemd 服务 ($MODE, 端口 $PORT)"
-NODE_BIN=$(ssh "$SSH_HOST" "command -v node")
-UNIT=$(sed -e "s|@DIR@|$REMOTE_DIR|g" -e "s|@NODE@|$NODE_BIN|g" -e "s|@PORT@|$PORT|g" -e "s|@ALLOW@|$ALLOW_NET|g" deploy/happyjenny.service)
-if [ "$MODE" = system ]; then
-  printf '%s\n' "$UNIT" | ssh "$SSH_HOST" "sudo tee /etc/systemd/system/happyjenny.service >/dev/null && sudo systemctl daemon-reload && sudo systemctl enable happyjenny >/dev/null 2>&1 && sudo systemctl restart happyjenny"
-else
-  printf '%s\n' "$UNIT" | ssh "$SSH_HOST" "mkdir -p ~/.config/systemd/user && cat > ~/.config/systemd/user/happyjenny.service && systemctl --user daemon-reload && (systemctl --user enable happyjenny 2>/dev/null || true) && systemctl --user restart happyjenny"
-fi
-
-sleep 1
-echo "==> 验证入口"
-FAIL=0
-for p in / /space-adventure /games/new-life/index.html /games/sound-island/index.html /game/ /planet-game/ /manifest.webmanifest /sw.js; do
-  if [ "$MODE" = system ]; then
-    # 系统服务模式端口通常不对公网开放(安全组)，在服务器本机验证
-    code=$(ssh "$SSH_HOST" "curl -s -o /dev/null -w '%{http_code}' --connect-timeout 8 http://127.0.0.1:$PORT$p")
+# 在远程（或本地模拟）执行一段 bash 脚本；脚本通过 $1/$2... 取参数。
+remote_script() {
+  if [ "$SIMULATE" = 1 ]; then
+    bash -s "$@"
   else
-    code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 8 "http://$CHECK_HOST:$PORT$p")
+    ssh "$SSH_HOST" 'bash -s' "$@"
   fi
-  echo "  $code $p"
-  [ "$code" = 200 ] || FAIL=1
+}
+
+push_dist() {
+  local dest="$1"
+  if [ "$SIMULATE" = 1 ]; then
+    mkdir -p "$dest/dist"
+    rsync -a --delete dist/ "$dest/dist/"
+  else
+    rsync -az --delete dist/ "$SSH_HOST:$dest/dist/"
+  fi
+}
+
+push_server() {
+  local dest="$1"
+  if [ "$SIMULATE" = 1 ]; then
+    cp deploy/server.mjs "$dest/server.mjs"
+  else
+    rsync -az deploy/server.mjs "$SSH_HOST:$dest/server.mjs"
+  fi
+}
+
+write_unit() {
+  local node_bin unit
+  node_bin=$(remote_script <<'REMOTE'
+command -v node
+REMOTE
+)
+  unit=$(sed -e "s|@DIR@|$REMOTE_DIR/current|g" \
+             -e "s|@NODE@|$node_bin|g" \
+             -e "s|@PORT@|$PORT|g" \
+             -e "s|@ALLOW@|$ALLOW_NET|g" \
+             -e "s|@METRICS@|$REMOTE_DIR/var/metrics|g" deploy/happyjenny.service)
+  if [ "$SIMULATE" = 1 ]; then
+    printf '%s\n' "$unit" > "$REMOTE_DIR/unit.preview"
+    return 0
+  fi
+  if [ "$MODE" = system ]; then
+    printf '%s\n' "$unit" | ssh "$SSH_HOST" "sudo tee /etc/systemd/system/happyjenny.service >/dev/null && sudo systemctl daemon-reload && sudo systemctl enable happyjenny >/dev/null 2>&1"
+  else
+    printf '%s\n' "$unit" | ssh "$SSH_HOST" "mkdir -p ~/.config/systemd/user && cat > ~/.config/systemd/user/happyjenny.service && systemctl --user daemon-reload && (systemctl --user enable happyjenny 2>/dev/null || true)"
+  fi
+}
+
+SIM_PID=""
+sim_start() {
+  PORT="$SIM_PORT" HOST=127.0.0.1 ALLOW_NET= METRICS_DIR="$REMOTE_DIR/var/metrics" node "$REMOTE_DIR/current/server.mjs" \
+    >"${TMPDIR:-/tmp}/happyjenny-sim.log" 2>&1 &
+  SIM_PID=$!
+  sleep 1
+  if ! kill -0 "$SIM_PID" 2>/dev/null; then
+    cat "${TMPDIR:-/tmp}/happyjenny-sim.log" >&2 || true
+    die "模拟服务器启动失败"
+  fi
+}
+sim_stop() {
+  if [ -n "${SIM_PID:-}" ]; then
+    kill "$SIM_PID" 2>/dev/null || true
+    wait "$SIM_PID" 2>/dev/null || true
+    SIM_PID=""
+  fi
+}
+if [ "$SIMULATE" = 1 ]; then trap sim_stop EXIT; fi
+
+restart_service() {
+  if [ "$SIMULATE" = 1 ]; then
+    sim_stop
+    sim_start
+  elif [ "$MODE" = system ]; then
+    ssh "$SSH_HOST" "sudo systemctl restart happyjenny"
+  else
+    ssh "$SSH_HOST" "systemctl --user restart happyjenny"
+  fi
+}
+
+smoke() {
+  local fail=0 p code
+  for p in / /space-adventure /games/new-life/index.html /games/sound-island/index.html /game/ /planet-game/ /manifest.webmanifest /sw.js; do
+    if [ "$SIMULATE" = 1 ]; then
+      code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 5 "http://127.0.0.1:$SIM_PORT$p" || true)
+    elif [ "$MODE" = system ]; then
+      code=$(ssh "$SSH_HOST" "curl -s -o /dev/null -w '%{http_code}' --connect-timeout 8 http://127.0.0.1:$PORT$p" || true)
+    else
+      code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 8 "http://$CHECK_HOST:$PORT$p" || true)
+    fi
+    printf '  %s %s\n' "${code:-000}" "$p"
+    [ "$code" = 200 ] || fail=1
+  done
+  return "$fail"
+}
+
+prune() {
+  remote_script "$REMOTE_DIR" "$KEEP_RELEASES" <<'REMOTE'
+set -euo pipefail
+ROOT="$1"; KEEP="$2"
+CUR=$(readlink "$ROOT/current" 2>/dev/null || true)
+if [ -n "$CUR" ]; then CUR_NAME=$(basename "$CUR"); else CUR_NAME=""; fi
+cd "$ROOT/releases"
+ls -1dt */ 2>/dev/null | sed 's#/$##' | tail -n +$((KEEP + 1)) | while read -r d; do
+  if [ "$d" != "$CUR_NAME" ]; then rm -rf -- "$d"; fi
 done
-[ "$FAIL" = 0 ] || { echo "DEPLOY CHECK FAILED"; exit 1; }
-if [ "$MODE" = system ]; then
-  echo "==> 部署成功(本机验证通过，公网经 Caddy 反代): https://happyjenny.ardorbot.com/"
-else
-  echo "==> 部署成功: http://$CHECK_HOST:$PORT/"
+REMOTE
+}
+
+release() {
+  log "检查部署冻结"
+  if remote_script "$REMOTE_DIR" <<'REMOTE'
+test -e "$1/DEPLOY_FREEZE"
+REMOTE
+  then
+    die "部署已冻结（$REMOTE_DIR/DEPLOY_FREEZE）；先执行 --unfreeze"
+  fi
+
+  if [ "${SKIP_BUILD:-0}" != 1 ]; then
+    log "构建生产包"
+    npm run build
+  else
+    log "跳过构建（SKIP_BUILD=1）"
+  fi
+
+  local rel_id rel_dir old commit dirty
+  rel_id="${RELEASE_ID:-$(date -u +%Y%m%d-%H%M%S)}"
+  rel_dir="$RELEASES/$rel_id"
+  log "版本: $rel_id"
+
+  log "初始化目录（首次会迁移旧布局）"
+  remote_script "$REMOTE_DIR" "$rel_id" <<'REMOTE'
+set -euo pipefail
+ROOT="$1"; ID="$2"
+mkdir -p "$ROOT/releases"
+if [ ! -L "$ROOT/current" ] && [ -d "$ROOT/dist" ]; then
+  LEGACY="$ROOT/releases/legacy-$ID"
+  mkdir -p "$LEGACY"
+  cp -a "$ROOT/dist" "$LEGACY/dist"
+  if [ -f "$ROOT/server.mjs" ]; then cp -a "$ROOT/server.mjs" "$LEGACY/server.mjs"; fi
+  ln -sfn "$LEGACY" "$ROOT/current"
+  echo "已迁移旧布局到 $LEGACY"
 fi
+REMOTE
+
+  log "上传到 $rel_dir"
+  remote_script "$REMOTE_DIR" "$rel_id" <<'REMOTE'
+set -euo pipefail
+mkdir -p "$1/releases/$2"
+REMOTE
+  push_dist "$rel_dir"
+  push_server "$rel_dir"
+
+  commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
+  dirty=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+  remote_script "$rel_dir" "$rel_id" "$commit" "$dirty" "$(date -u +%FT%TZ)" <<'REMOTE'
+set -euo pipefail
+DIR="$1"; ID="$2"; COMMIT="$3"; DIRTY="$4"; BUILT="$5"
+printf 'id=%s\ncommit=%s\ndirty=%s\nbuilt_at=%s\n' "$ID" "$COMMIT" "$DIRTY" "$BUILT" > "$DIR/RELEASE"
+REMOTE
+
+  log "切换 current"
+  old=$(remote_script "$REMOTE_DIR" "$rel_dir" <<'REMOTE'
+set -euo pipefail
+ROOT="$1"; NEW="$2"
+OLD=$(readlink "$ROOT/current" 2>/dev/null || true)
+ln -sfn "$NEW" "$ROOT/current"
+printf '%s' "$OLD"
+REMOTE
+)
+
+  log "写入 systemd 单元并重启（$MODE，端口 $PORT）"
+  write_unit
+  restart_service
+  sleep 1
+
+  if smoke; then
+    prune
+    log "部署成功: https://happyjenny.ardorbot.com/"
+    return 0
+  fi
+
+  if [ -n "$old" ]; then
+    log "冒烟失败，回滚到 $old"
+    remote_script "$REMOTE_DIR" "$old" <<'REMOTE'
+set -euo pipefail
+ln -sfn "$2" "$1/current"
+REMOTE
+    restart_service
+    sleep 1
+    smoke || true
+  fi
+  die "发布失败：已切回上一版本，请检查日志"
+}
+
+rollback() {
+  local prev
+  log "查找上一个版本"
+  prev=$(remote_script "$REMOTE_DIR" <<'REMOTE'
+set -euo pipefail
+ROOT="$1"
+CUR=$(readlink "$ROOT/current" 2>/dev/null || true)
+ls -1dt "$ROOT/releases"/*/ 2>/dev/null | sed 's#/$##' | while read -r d; do
+  if [ "$d" != "$CUR" ]; then printf '%s\n' "$d"; break; fi
+done
+REMOTE
+)
+  [ -n "$prev" ] || die "没有可回滚的版本"
+  log "回滚到 $prev"
+  remote_script "$REMOTE_DIR" "$prev" <<'REMOTE'
+set -euo pipefail
+ln -sfn "$2" "$1/current"
+REMOTE
+  restart_service
+  sleep 1
+  smoke || die "回滚后冒烟失败，需要人工介入"
+  log "回滚完成"
+}
+
+status() {
+  remote_script "$REMOTE_DIR" <<'REMOTE'
+set -euo pipefail
+ROOT="$1"
+CUR=$(readlink "$ROOT/current" 2>/dev/null || echo none)
+printf 'root: %s\ncurrent: %s\n' "$ROOT" "$CUR"
+if [ -d "$ROOT/releases" ]; then
+  printf 'releases:\n'
+  ls -1dt "$ROOT/releases"/*/ 2>/dev/null | sed 's#/$##' | while read -r d; do
+    if [ "$d" = "$CUR" ]; then printf '  * %s\n' "$(basename "$d")"; else printf '    %s\n' "$(basename "$d")"; fi
+  done
+fi
+REMOTE
+}
+
+freeze() {
+  remote_script "$REMOTE_DIR" <<'REMOTE'
+set -euo pipefail
+mkdir -p "$1"
+touch "$1/DEPLOY_FREEZE"
+REMOTE
+  log "已冻结: $REMOTE_DIR/DEPLOY_FREEZE"
+}
+
+unfreeze() {
+  remote_script "$REMOTE_DIR" <<'REMOTE'
+set -euo pipefail
+rm -f "$1/DEPLOY_FREEZE"
+REMOTE
+  log "已解冻: $REMOTE_DIR"
+}
+
+case "$ACTION" in
+  release) release ;;
+  rollback) rollback ;;
+  status) status ;;
+  freeze) freeze ;;
+  unfreeze) unfreeze ;;
+esac

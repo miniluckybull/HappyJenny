@@ -9,6 +9,7 @@
     "check": "tsc -b",
     "preview": "vite preview",
     "verify": "node scripts/verify-platform.mjs",
+    "metrics": "node scripts/metrics-rollup.mjs",
     "build:sound-island": "npm --prefix apps/sound-island run build:static && node scripts/sync-sound-island.mjs",
     "build:all": "npm run build:sound-island && npm run build",
     "check:sound-island": "npm --prefix apps/sound-island run check && npm --prefix apps/sound-island run test"

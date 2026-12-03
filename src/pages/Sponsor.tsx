@@ -1,6 +1,7 @@
 import { useEffect, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { ArrowLeft } from "lucide-react";
+import { trackSponsorClick, trackSponsorView } from "../lib/analytics";
 import "../sponsor.css";
 
 interface Tier {
@@ -34,6 +35,7 @@ function PlanetMark() {
 
 export default function Sponsor() {
   useEffect(() => {
+    trackSponsorView();
     const previous = document.title;
     document.title = "请作者吃根棒冰 · HappyJenny";
     return () => { document.title = previous; };
@@ -75,7 +77,7 @@ export default function Sponsor() {
             {QR_CODES.map((qr) => (
               <figure className="qr-card" key={qr.label}>
                 <span className="qr-frame">
-                  <img src={qr.src} alt={`${qr.label}收款码`} loading="lazy" />
+                  <img src={qr.src} alt={`${qr.label}收款码`} loading="lazy" onClick={() => trackSponsorClick("wechat")} />
                 </span>
                 <figcaption>{qr.label} · 长按识别</figcaption>
               </figure>
@@ -92,7 +94,7 @@ export default function Sponsor() {
       </main>
 
       <footer className="platform-note page-shell">
-        <p>HappyJenny · 永远免费，永远无广告。</p>
+        <p>HappyJenny · 永远免费，永远无广告。 · <Link to="/privacy">隐私说明</Link></p>
       </footer>
     </div>
   );

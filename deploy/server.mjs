@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// HappyJenny 静态站点服务器：零依赖、SPA 回退、gzip 缓存、局域网白名单。
-// 用法: node server.mjs   (环境变量: PORT / HOST / STATIC_ROOT / ALLOW_NET)
+// HappyJenny 静态站点服务器：零依赖、SPA 回退、gzip 缓存、局域网白名单、匿名事件采集。
+// 用法: node server.mjs   (环境变量: PORT / HOST / STATIC_ROOT / ALLOW_NET / METRICS_DIR)
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, appendFile } from "node:fs/promises";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -11,9 +13,32 @@ const HERE = fileURLToPath(new URL(".", import.meta.url));
 const ROOT = resolve(process.env.STATIC_ROOT || join(HERE, "dist"));
 const PORT = Number(process.env.PORT || 8095);
 const HOST = process.env.HOST || "0.0.0.0";
-// ALLOW_NET 设为空字符串可关闭白名单（公网部署时建议改用防火墙/ nginx 控制）。
+// ALLOW_NET 设为空字符串可关闭白名单（公网部署时建议改用防火墙 / nginx 控制）。
 const ALLOW_NET = (process.env.ALLOW_NET ?? "192.168.0.,127.0.0.1,::1,::ffff:127.0.0.1,::ffff:192.168.0.")
   .split(",").map((s) => s.trim()).filter(Boolean);
+
+// 匿名事件目录：默认放在 server.mjs 同级 var/metrics；部署时由 systemd 指到 release 之外的持久目录。
+const METRICS_DIR = resolve(process.env.METRICS_DIR || join(HERE, "var", "metrics"));
+const EVENTS = new Set(["pv", "game_click", "game_start", "game_complete", "sponsor_view", "sponsor_click", "share"]);
+const GAMES = new Set(["new-life", "space-adventure", "exam-game", "sound-island", "planet-game"]);
+const RATE_LIMIT = 120;
+const RATE_WINDOW_MS = 60_000;
+const rate = new Map();
+
+let metricsReady = true;
+let salt = "";
+try {
+  mkdirSync(METRICS_DIR, { recursive: true });
+  const saltFile = join(METRICS_DIR, ".salt");
+  try { salt = readFileSync(saltFile, "utf8").trim(); } catch { salt = ""; }
+  if (!salt) {
+    salt = randomBytes(32).toString("hex");
+    writeFileSync(saltFile, salt, { mode: 0o600 });
+  }
+} catch (error) {
+  metricsReady = false;
+  console.error(`metrics disabled: ${error.message}`);
+}
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -57,6 +82,93 @@ function cacheControl(path) {
   return "public, max-age=3600";
 }
 
+const clean = (value, max = 64) => typeof value === "string"
+  ? value.replace(/[^A-Za-z0-9._~:/?#&=+-]/g, "").slice(0, max)
+  : "";
+const utcDay = () => new Date().toISOString().slice(0, 10);
+const visitorHash = (ip) => createHash("sha256").update(`${salt}:${utcDay()}:${ip}`).digest("hex").slice(0, 12);
+
+function clientIp(req) {
+  const forwarded = req.headers["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded) return forwarded.split(",")[0].trim();
+  return req.socket.remoteAddress || "";
+}
+
+function allow(hash) {
+  const now = Date.now();
+  const bucket = rate.get(hash);
+  if (!bucket || now - bucket.start > RATE_WINDOW_MS) {
+    rate.set(hash, { start: now, count: 1 });
+    return true;
+  }
+  bucket.count += 1;
+  return bucket.count <= RATE_LIMIT;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, bucket] of rate) {
+    if (now - bucket.start > RATE_WINDOW_MS * 2) rate.delete(key);
+  }
+}, RATE_WINDOW_MS).unref();
+
+function parseEvent(raw) {
+  if (!raw || typeof raw !== "object" || !EVENTS.has(raw.e)) return null;
+  const event = {
+    e: raw.e,
+    p: clean(raw.p, 128) || "/",
+    r: clean(raw.r, 64),
+    c: clean(raw.c, 32),
+  };
+  if (GAMES.has(raw.g)) event.g = raw.g;
+  if (raw.l !== undefined) {
+    const level = Number(raw.l);
+    if (Number.isInteger(level) && level >= 0 && level <= 999) event.l = level;
+  }
+  if (raw.tier !== undefined) event.tier = clean(raw.tier, 16);
+  if (raw.ch !== undefined) event.ch = clean(raw.ch, 16);
+  return event;
+}
+
+function readBody(req, limit = 4096) {
+  return new Promise((resolveBody, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > limit) { reject(new Error("body too large")); req.destroy(); return; }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolveBody(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+async function handleEvent(req, res) {
+  if (!metricsReady) { res.writeHead(503, { "cache-control": "no-store" }).end(); return; }
+
+  const origin = req.headers.origin;
+  if (origin) {
+    let sameOrigin = false;
+    try { sameOrigin = new URL(origin).host.toLowerCase() === String(req.headers.host || "").toLowerCase(); } catch { /* invalid origin */ }
+    if (!sameOrigin) { res.writeHead(403).end(); return; }
+  }
+
+  let body;
+  try { body = JSON.parse(await readBody(req)); } catch { res.writeHead(400).end(); return; }
+  const event = parseEvent(body);
+  if (!event) { res.writeHead(400).end(); return; }
+
+  const hash = visitorHash(clientIp(req));
+  if (!allow(hash)) { res.writeHead(429, { "retry-after": "60" }).end(); return; }
+
+  const record = { ts: new Date().toISOString(), ...event, u: hash };
+  appendFile(join(METRICS_DIR, `${utcDay()}.ndjson`), `${JSON.stringify(record)}\n`)
+    .catch((error) => console.error(`metrics write failed: ${error.message}`));
+
+  res.writeHead(204, { "cache-control": "no-store" }).end();
+}
+
 const server = createServer(async (req, res) => {
   try {
     const remote = req.socket.remoteAddress || "";
@@ -64,9 +176,19 @@ const server = createServer(async (req, res) => {
       res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }).end("Forbidden");
       return;
     }
-    if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405).end(); return; }
     let raw;
     try { raw = decodeURIComponent((req.url || "/").split("?")[0]); } catch { res.writeHead(400).end(); return; }
+
+    if (req.method === "POST" && raw === "/api/e") {
+      await handleEvent(req, res);
+      return;
+    }
+    if (raw.startsWith("/api/")) {
+      res.writeHead(405, { allow: "POST", "content-type": "text/plain; charset=utf-8" }).end("Method Not Allowed");
+      return;
+    }
+    if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405).end(); return; }
+
     if (raw.endsWith("/")) raw += "index.html";
     let file = resolve(ROOT, "." + raw);
     if (file !== ROOT && !file.startsWith(ROOT + sep)) { res.writeHead(403).end(); return; }
@@ -104,4 +226,5 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`happyjenny serving ${ROOT} at http://${HOST}:${PORT}`);
+  if (metricsReady) console.log(`metrics ${METRICS_DIR}`);
 });

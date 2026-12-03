@@ -7,6 +7,7 @@ import {
   ScanLine, Shield, Sparkles, Volume2, VolumeX, X,
 } from "lucide-react";
 import { startGame, stopGame } from "@/game/boot";
+import { trackGameComplete, trackGameStart } from "@/lib/analytics";
 import { PLANETS, PLANET_BY_ID } from "@/game/planet-data";
 import type { GameHandle, UIState } from "@/game/types";
 
@@ -88,6 +89,8 @@ export default function SpaceAdventure() {
   const [panel, setPanel] = useState<Panel>("none");
   const [controlReset, setControlReset] = useState(0);
   const [touchMode] = useState(() => window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0);
+  const started = useRef(false);
+  const completed = useRef(false);
 
   const clearVirtualMoves = () => {
     virtualPointers.current.clear();
@@ -124,6 +127,18 @@ export default function SpaceAdventure() {
   }, []);
 
   useEffect(() => { clearVirtualMoves(); }, [ui?.screen, ui?.mode]);
+
+  useEffect(() => {
+    if (!ui) return;
+    if (!started.current && (ui.screen === "playing" || ui.screen === "paused")) {
+      started.current = true;
+      trackGameStart("space-adventure");
+    }
+    if (!completed.current && ui.screen === "victory") {
+      completed.current = true;
+      trackGameComplete("space-adventure");
+    }
+  }, [ui?.screen]);
 
   if (!ui) return <div id="game-root"><canvas id="game-canvas" ref={canvasRef} /><div className="loading-screen"><Rocket className="spin-slow" /><strong>正在准备星际飞船…</strong></div></div>;
   const current = PLANET_BY_ID[ui.currentPlanet] ?? PLANET_BY_ID.earth;
