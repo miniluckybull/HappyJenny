@@ -79,6 +79,7 @@
 - 决策：新增 `workflow_dispatch` 部署通道，专用 ed25519 key，私钥存 GitHub secret；不依赖办公/家庭网络。
 - 理由：办公网络间歇封 22，阿里云无拦截记录；runner 从 GitHub 出网不受影响。
 - 代价：root 级 deploy key 存在 GitHub secrets；需轮换。
+- 落地：2026-12-03 prod `47127373343` / staging `47127580915` 首跑通过。
 - 复审：key 泄露 / 人员变更。
 
 ## 待决

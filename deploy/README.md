@@ -112,6 +112,7 @@ gh run watch -R miniluckybull/HappyJenny
 - 一次性把公钥加入服务器 `/root/.ssh/authorized_keys`；撤销 = 删公钥 + 删 secret。
 - runner 从 GitHub 出网，办公网络封 22 也能部署。
 - 生产 / staging 都走 `deploy.sh`，冒烟失败自动回滚。
+- 首跑已通过：[prod 47127373343](https://github.com/miniluckybull/HappyJenny/actions/runs/47127373343) / [staging 47127580915](https://github.com/miniluckybull/HappyJenny/actions/runs/47127580915)。
 - 这是 root 级 deploy key，泄露时立即删公钥并轮换 secret。
 
 ### Staging（公网 + SSH 隧道）

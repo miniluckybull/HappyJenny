@@ -54,6 +54,7 @@
 - 处理：换网络（手机热点）临时恢复 SSH；长期用 GitHub Actions（`.github/workflows/deploy.yml`，runner 出网）或 Workbench。
 - 不要：在阿里云加白不存在的拦截记录；在服务器装 fail2ban 解决；把办公出口 IP 当成固定 IP。
 - 备注：HTTP 出口与 SSH 出口可能是不同公网 IP（例：`.243` / `.12`），不要只按一个 IP 判断。
+- 已落地方案：GitHub Actions `deploy.yml`（runner 出网，不依赖办公网络），2026-12-03 首跑通过。
 
 ## 值守
 
