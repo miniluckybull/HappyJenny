@@ -162,7 +162,7 @@ try {
   await page.locator("[data-game='exam-game']").click();
   await page.waitForFunction(() => window.location.pathname === "/game/");
   await page.waitForSelector("canvas#game-canvas", { timeout: 30000 });
-  assert((await page.locator("body").innerText()).includes("试卷炸学校"), "Exam game did not render");
+  assert((await page.locator("body").innerText()).includes("疯狂的小九九"), "Exam game did not render");
   await page.screenshot({ path: join(SHOTS, "exam-game.png") });
 
   await openLauncher(page);

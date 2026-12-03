@@ -15,7 +15,7 @@ type Panel = "none" | "map" | "log" | "help";
 
 function ChopperMascot() {
   return (
-    <svg viewBox="0 0 260 260" role="img" aria-label="戴着粉色帽子的乔巴宇宙探险家">
+    <svg viewBox="0 0 260 260" role="img" aria-label="戴着粉色帽子的星际探险家">
       <path d="M62 91 34 40m18 25L28 52m26 27 4-35M198 91l28-51m-18 25 24-13m-26 27-4-35" fill="none" stroke="#7b4a31" strokeWidth="12" strokeLinecap="round" />
       <circle cx="130" cy="143" r="83" fill="#a95f3e" />
       <ellipse cx="130" cy="161" rx="62" ry="48" fill="#ffd7ae" />
@@ -159,8 +159,8 @@ export default function SpaceAdventure() {
 
         {ui.screen === "title" && <section className="title-screen">
           <div className="title-copy">
-            <div className="eyebrow"><Sparkles size={16} /> CHOPPER'S SPACE ACADEMY</div>
-            <h1><span>乔巴的</span><br />星际大冒险</h1>
+            <div className="eyebrow"><Sparkles size={16} /> SPACE ACADEMY</div>
+            <h1><span>星际</span><br />大冒险</h1>
             <p className="title-subtitle">扬起海贼旗，驶向太阳系！<br />在探索与问答中，成为小小天文航海家。</p>
             <div className="feature-chips"><span>3D 自由飞行</span><span>24 张知识卡</span><span>8 座洞穴营地</span></div>
             <div className="title-actions">

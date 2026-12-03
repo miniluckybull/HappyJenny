@@ -24,7 +24,7 @@ const GAMES: GameInfo[] = [
   },
   {
     id: "space-adventure",
-    title: "乔巴的星际大冒险",
+    title: "星际大冒险",
     description: "驾驶飞船游太阳系，边探索边学天文。",
     tag: "天文科普",
     image: "./images/space-adventure-preview.png",
@@ -33,7 +33,7 @@ const GAMES: GameInfo[] = [
   },
   {
     id: "exam-game",
-    title: "试卷炸学校",
+    title: "疯狂的小九九",
     description: "在幻想校园里答乘法题，触发卡通魔法。",
     tag: "乘法练习",
     image: "./images/exam-game-preview.png",
