@@ -35,4 +35,4 @@
 
 ## 当前阶段
 
-Phase 0：版本化发布已上线（`--status`）；匿名埋点与 `/privacy` 已上线；CI 首跑通过；staging 公网可访问（Basic Auth）+ SSH 隧道；内容 001 图文完成；Hub 用现有 Mac（D-009）。
+Phase 0：版本化发布已上线（`--status`）；匿名埋点与 `/privacy` 已上线；CI 首跑通过；staging 公网可访问（Basic Auth）+ SSH 隧道；内容 001 图文完成；显示名已上线（`20261203-084550`）；staging 待同步；Hub 用现有 Mac（D-009）。
