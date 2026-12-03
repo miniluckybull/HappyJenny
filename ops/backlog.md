@@ -5,8 +5,8 @@
 
 ## 本周三个押注
 
-1. **staging 首次部署**：代码与模拟已过，等家里线路到 HK 的临时阻断恢复。
-2. **内容包 001**：图文已完成（封面 + 2 张卡片 + 文案 + 三审）；视频待做。
+1. **staging 公网可用**：HTTPS + Basic Auth 已通，改代码后跑 `./deploy/staging.sh` 预览。
+2. **内容包 001**：图文已完成（封面 + 2 张卡片 + 文案 + 三审）；等你终审后发布。
 3. **首份真实日报**：埋点已上线，攒 14 天基线（每日 WGC）。
 
 ## 任务
@@ -17,7 +17,7 @@
 | OPS-002 | 版本化发布 + 一键回滚 + 冻结 | 运维 | done | P0 | 开发 | 2026-12-03 首次 `20261203-053052`；后续见发布记录；legacy 回滚点保留；线上 8 入口 200 |
 | OPS-003 | GitHub Actions CI（check/build/verify） | 运维 | done | P0 | 开发 | `.github/workflows/ci.yml`；CI 首跑 [47045809169](https://github.com/miniluckybull/HappyJenny/actions/runs/47045809169) 通过（2m7s） |
 | OPS-004 | 埋点 MVP（`/api/e` + NDJSON + 日报） | 数据 | done | P0 | 开发 | 线上 `/api/e` 204；pv/click/start 线上落盘；complete 本地 E2E 通过；`c=` 贯穿；rollup 通过 |
-| OPS-005 | staging（SSH 隧道 127.0.0.1:8096） | 运维 | done | P0 | 开发 | 首次 release `20261203-060259`；隧道 9 入口 200；服务绑定 127.0.0.1:8096；独立 metrics；公网不可达 |
+| OPS-005 | staging（公网 + SSH 隧道） | 运维 | done | P0 | 开发 | https://staging.happyjenny.ardorbot.com 无凭据 401 / 带凭据 200；Let's Encrypt 证书；Caddy noindex；服务 127.0.0.1:8096；release `20261203-060259` |
 | OPS-006 | Hub 常开（现有 Mac，D-009） | 运维 | doing | P1 | 你 | 现有 Mac 跑 14 天稳定性观察；`dsh web` + launchd |
 | OPS-007 | 发布 / 内容 / 故障 SOP | 运维 | done | P0 | 制作人 | `sops/*.md` |
 | OPS-008 | 隐私说明页（与埋点一致） | 合规 | done | P0 | 开发 | `/privacy` 线上 200；verify 断言通过；页脚入口 |
@@ -54,5 +54,4 @@
 
 | 事项 | 等谁 | 需要什么 |
 | --- | --- | --- |
-| 公开 staging 域名 | 你 | Aliyun DNS 权限：加 `staging.happyjenny.ardorbot.com` A 记录 + Caddy Basic Auth |
 | 付费投放 | 合规 | 乔巴 IP 方案确定前不做 |

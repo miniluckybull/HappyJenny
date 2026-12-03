@@ -1,0 +1,19 @@
+# 公网 staging 的 Caddy 配置示例（Caddy 2.6）
+#
+# 1) DNS: staging.happyjenny.ardorbot.com A 47.243.239.7
+# 2) 生成密码哈希: caddy hash-password --plaintext '<password>'
+# 3) 复制到 /etc/caddy/sites/happyjenny-staging.caddy，替换 <bcrypt-hash>
+# 4) caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+# 5) systemctl reload caddy
+#
+# 密码本身不要写进仓库；本项目的密码在 ops/private/staging-access.md（已 gitignore）。
+
+staging.happyjenny.ardorbot.com {
+	basicauth {
+		happyjenny <bcrypt-hash>
+	}
+	header {
+		X-Robots-Tag "noindex, nofollow"
+	}
+	reverse_proxy 127.0.0.1:8096
+}

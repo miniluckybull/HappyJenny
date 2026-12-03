@@ -44,3 +44,6 @@ var/
 
 # Generated smoke screenshots
 smoke-*.png
+
+# Local-only credentials / staging access
+ops/private/

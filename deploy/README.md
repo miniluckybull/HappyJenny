@@ -99,21 +99,36 @@ SIMULATE=1 REMOTE_DIR=/tmp/hj-deploy ./deploy/deploy.sh --rollback
 
 模拟模式不需要 ssh，会在本地起一个 server 对 8 个入口做真实冒烟，并写入 `unit.preview` 供检查；systemd 操作自动跳过。发布前建议先跑一遍。
 
-### Staging（SSH 隧道）
+### Staging（公网 + SSH 隧道）
 
-当前域名 DNS 没有 API 权限，staging 绑定在 HK 机 `127.0.0.1:8096`，不暴露公网；用 SSH 隧道预览：
+公网地址（Basic Auth + `noindex`）：
+
+**https://staging.happyjenny.ardorbot.com/**
+
+- 用户名 `happyjenny`；密码见 `ops/private/staging-access.md`（已 gitignore，不要提交）。
+- 服务 `happyjenny-staging`，目录 `/opt/happyjenny-staging`，绑定 `127.0.0.1:8096`；Caddy 反代 + Basic Auth。
+- 首次 release `20261203-060259`；`./deploy/staging.sh --status` 查看当前。
+
+发布 / 回滚：
 
 ```bash
-./deploy/staging.sh                 # 发布当前工作树
+./deploy/staging.sh
 ./deploy/staging.sh --status
 ./deploy/staging.sh --rollback
+```
 
+本机预览（绕过 Basic Auth）：
+
+```bash
 ssh -N -L 8096:127.0.0.1:8096 hk-happyjenny
 # 浏览器打开 http://127.0.0.1:8096/
 ```
 
-- 服务名 `happyjenny-staging`，目录 `/opt/happyjenny-staging`，独立 metrics；首次 release `20261203-060259`，用 `--status` 查看当前。
-- 以后有 DNS 权限时：加 `staging.happyjenny.ardorbot.com` A 记录 → `47.243.239.7`，再加 Caddy Basic Auth 反代到 `127.0.0.1:8096`；服务本身不用改。
+Caddy 模板见 `deploy/caddy-staging.example`；实际配置在服务器 `/etc/caddy/sites/happyjenny-staging.caddy`。修改后：
+
+```bash
+ssh hk-happyjenny 'caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && systemctl reload caddy'
+```
 
 ### 脚本流程
 
