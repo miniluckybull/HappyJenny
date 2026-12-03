@@ -16,14 +16,14 @@
 | OPS-001 | 建立 `ops/` 文档与 4 个 SOP | 运维 | done | P0 | 制作人 | 本目录；`sops/` 4 份 |
 | OPS-002 | 版本化发布 + 一键回滚 + 冻结 | 运维 | done | P0 | 开发 | 2026-12-03 首次 `20261203-053052`；后续见发布记录；legacy 回滚点保留；线上 8 入口 200 |
 | OPS-003 | GitHub Actions CI（check/build/verify） | 运维 | done | P0 | 开发 | `.github/workflows/ci.yml`；本地 `npm run verify` 通过；待推送后看首跑 |
-| OPS-004 | 埋点 MVP（`/api/e` + NDJSON + 日报） | 数据 | done | P0 | 开发 | 线上 `/api/e` 204；pv/click/start/complete 已落盘；`c=` 贯穿；rollup 通过 |
+| OPS-004 | 埋点 MVP（`/api/e` + NDJSON + 日报） | 数据 | done | P0 | 开发 | 线上 `/api/e` 204；pv/click/start 线上落盘；complete 本地 E2E 通过；`c=` 贯穿；rollup 通过 |
 | OPS-005 | staging 环境 + Basic Auth | 运维 | todo | P0 | 开发 | 需批准改 DNS / Caddy |
 | OPS-006 | Hub 常开（现有 Mac，D-009） | 运维 | doing | P1 | 你 | 现有 Mac 跑 14 天稳定性观察；`dsh web` + launchd |
 | OPS-007 | 发布 / 内容 / 故障 SOP | 运维 | done | P0 | 制作人 | `sops/*.md` |
 | OPS-008 | 隐私说明页（与埋点一致） | 合规 | done | P0 | 开发 | `/privacy` 线上 200；verify 断言通过；页脚入口 |
 | OPS-009 | 周报自动化（WGC + 异常） | 数据 | todo | P1 | 分析 | 依赖首日数据 |
 | OPS-010 | 昨日匿名日报 rollup | 数据 | done | P0 | 开发 | `scripts/metrics-rollup.mjs`；`npm run metrics`；线上实测通过 |
-| OPS-011 | 线上埋点验证（首日数据） | 数据 | done | P0 | 开发 | 2026-12-03：6 条测试事件（已清理）；端点 204、`u` 日盐哈希、`c=` 正常 |
+| OPS-011 | 线上埋点验证（首日数据） | 数据 | done | P0 | 开发 | 2026-12-03：测试事件已清理；端点 204、`u` 日盐哈希、`c=` 正常、XFF 生效 |
 | OPS-012 | 14 天基线报告（WGC / 漏斗 / 来源） | 数据 | todo | P0 | 分析 | 2026-12-17 出第一份 |
 | RISK-001 | 乔巴 IP：对外用“太空探险”，暂不改名 | 合规 | doing | P0 | 内容 | D-008；每条内容三审；不做付费投放 |
 | RISK-002 | “试卷炸学校”对外别名 | 合规 | doing | P0 | 内容 | 平台文案统一用别名 |
