@@ -107,7 +107,7 @@ SIMULATE=1 REMOTE_DIR=/tmp/hj-deploy ./deploy/deploy.sh --rollback
 
 - 用户名 `happyjenny`；密码见 `ops/private/staging-access.md`（已 gitignore，不要提交）。
 - 服务 `happyjenny-staging`，目录 `/opt/happyjenny-staging`，绑定 `127.0.0.1:8096`；Caddy 反代 + Basic Auth。
-- 首次 release `20261203-060259`；`./deploy/staging.sh --status` 查看当前。
+- 当前 release `20261203-085456`（改名版）；首次 `20261203-060259`；`./deploy/staging.sh --status` 查看当前。
 
 发布 / 回滚：
 

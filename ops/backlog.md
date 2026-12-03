@@ -5,7 +5,7 @@
 
 ## 本周三个押注
 
-1. **改名版已上生产**（`20261203-084550`）；staging 待同步。
+1. **改名版已上生产**（`20261203-084550`），staging 已同步（`20261203-085456`）。
 2. **内容包 001**：图文已完成（故事线已确认）；等你终审后发布。
 3. **首份真实日报**：埋点已上线，攒 14 天基线（每日 WGC）。
 
@@ -17,7 +17,7 @@
 | OPS-002 | 版本化发布 + 一键回滚 + 冻结 | 运维 | done | P0 | 开发 | 2026-12-03 首次 `20261203-053052`，当前 `20261203-084550`；legacy 回滚点保留；线上 9 入口 200 |
 | OPS-003 | GitHub Actions CI（check/build/verify） | 运维 | done | P0 | 开发 | `.github/workflows/ci.yml`；CI 首跑 [47045809169](https://github.com/miniluckybull/HappyJenny/actions/runs/47045809169) 通过（2m7s） |
 | OPS-004 | 埋点 MVP（`/api/e` + NDJSON + 日报） | 数据 | done | P0 | 开发 | 线上 `/api/e` 204；pv/click/start 线上落盘；complete 本地 E2E 通过；`c=` 贯穿；rollup 通过 |
-| OPS-005 | staging（公网 + SSH 隧道） | 运维 | done | P0 | 开发 | https://staging.happyjenny.ardorbot.com 401/200；证书 + noindex；服务 127.0.0.1:8096；当前 release `20261203-060259`（待同步改名版） |
+| OPS-005 | staging（公网 + SSH 隧道） | 运维 | done | P0 | 开发 | https://staging.happyjenny.ardorbot.com 401/200；证书 + noindex；服务 127.0.0.1:8096；当前 release `20261203-085456`（改名版） |
 | OPS-006 | Hub 常开（现有 Mac，D-009） | 运维 | doing | P1 | 你 | 现有 Mac 跑 14 天稳定性观察；`dsh web` + launchd |
 | OPS-007 | 发布 / 内容 / 故障 SOP | 运维 | done | P0 | 制作人 | `sops/*.md` |
 | OPS-008 | 隐私说明页（与埋点一致） | 合规 | done | P0 | 开发 | `/privacy` 线上 200；verify 断言通过；页脚入口 |
