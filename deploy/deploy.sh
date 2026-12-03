@@ -18,6 +18,9 @@
 #   SKIP_BUILD=1   跳过 npm run build
 #   SIMULATE=1     本地模拟：不需要 ssh，REMOTE_DIR 用本地临时目录
 #   SIM_PORT       模拟端口（默认 18095）
+#   SERVICE_NAME   systemd 服务名（默认 happyjenny；staging 用 happyjenny-staging）
+#   BIND_HOST      监听地址（默认 0.0.0.0；staging 用 127.0.0.1）
+#   PUBLIC_URL     部署成功时打印的地址（默认正式站）
 #
 # 例:
 #   MODE=system REMOTE_DIR=/opt/happyjenny CHECK_HOST=127.0.0.1 ALLOW_NET= \
@@ -53,6 +56,9 @@ CHECK_HOST="${CHECK_HOST:-192.168.0.191}"
 MODE="${MODE:-user}"
 ALLOW_NET="${ALLOW_NET-192.168.0.,127.0.0.1,::1,::ffff:127.0.0.1,::ffff:192.168.0.}"
 KEEP_RELEASES="${KEEP_RELEASES:-5}"
+SERVICE_NAME="${SERVICE_NAME:-happyjenny}"
+BIND_HOST="${BIND_HOST:-0.0.0.0}"
+PUBLIC_URL="${PUBLIC_URL:-https://happyjenny.ardorbot.com/}"
 RELEASES="$REMOTE_DIR/releases"
 SIM_PORT="${SIM_PORT:-18095}"
 
@@ -97,15 +103,16 @@ REMOTE
              -e "s|@NODE@|$node_bin|g" \
              -e "s|@PORT@|$PORT|g" \
              -e "s|@ALLOW@|$ALLOW_NET|g" \
-             -e "s|@METRICS@|$REMOTE_DIR/var/metrics|g" deploy/happyjenny.service)
+             -e "s|@METRICS@|$REMOTE_DIR/var/metrics|g" \
+             -e "s|@HOST@|$BIND_HOST|g" deploy/happyjenny.service)
   if [ "$SIMULATE" = 1 ]; then
     printf '%s\n' "$unit" > "$REMOTE_DIR/unit.preview"
     return 0
   fi
   if [ "$MODE" = system ]; then
-    printf '%s\n' "$unit" | ssh "$SSH_HOST" "sudo tee /etc/systemd/system/happyjenny.service >/dev/null && sudo systemctl daemon-reload && sudo systemctl enable happyjenny >/dev/null 2>&1"
+    printf '%s\n' "$unit" | ssh "$SSH_HOST" "sudo tee /etc/systemd/system/$SERVICE_NAME.service >/dev/null && sudo systemctl daemon-reload && sudo systemctl enable $SERVICE_NAME >/dev/null 2>&1"
   else
-    printf '%s\n' "$unit" | ssh "$SSH_HOST" "mkdir -p ~/.config/systemd/user && cat > ~/.config/systemd/user/happyjenny.service && systemctl --user daemon-reload && (systemctl --user enable happyjenny 2>/dev/null || true)"
+    printf '%s\n' "$unit" | ssh "$SSH_HOST" "mkdir -p ~/.config/systemd/user && cat > ~/.config/systemd/user/$SERVICE_NAME.service && systemctl --user daemon-reload && (systemctl --user enable $SERVICE_NAME 2>/dev/null || true)"
   fi
 }
 
@@ -134,9 +141,9 @@ restart_service() {
     sim_stop
     sim_start
   elif [ "$MODE" = system ]; then
-    ssh "$SSH_HOST" "sudo systemctl restart happyjenny"
+    ssh "$SSH_HOST" "sudo systemctl restart $SERVICE_NAME"
   else
-    ssh "$SSH_HOST" "systemctl --user restart happyjenny"
+    ssh "$SSH_HOST" "systemctl --user restart $SERVICE_NAME"
   fi
 }
 
@@ -238,7 +245,7 @@ REMOTE
 
   if smoke; then
     prune
-    log "部署成功: https://happyjenny.ardorbot.com/"
+    log "部署成功: $PUBLIC_URL"
     return 0
   fi
 

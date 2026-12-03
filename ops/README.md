@@ -35,4 +35,4 @@
 
 ## 当前阶段
 
-Phase 0（地基）：版本化发布已上线（用 `--status` 查看当前版本；legacy 回滚点保留）；匿名埋点与 `/privacy` 已上线；CI 待推送首跑；staging 未做；Hub 用现有 Mac（D-009）。
+Phase 0：版本化发布已上线（`--status`）；匿名埋点与 `/privacy` 已上线；CI 首跑通过；staging 代码就绪、首次部署被线路阻断；内容 001 图文完成；Hub 用现有 Mac（D-009）。

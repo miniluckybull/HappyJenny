@@ -85,6 +85,9 @@ MODE=system REMOTE_DIR=/opt/happyjenny CHECK_HOST=127.0.0.1 ALLOW_NET= \
 | `KEEP_RELEASES` | `5` | 保留版本数 |
 | `RELEASE_ID` | UTC 时间戳 | 自定义版本号 |
 | `SKIP_BUILD` | `0` | `1` 跳过 `npm run build` |
+| `SERVICE_NAME` | `happyjenny` | systemd 服务名（staging 用 `happyjenny-staging`） |
+| `BIND_HOST` | `0.0.0.0` | 监听地址（staging 用 `127.0.0.1`） |
+| `PUBLIC_URL` | 正式站 | 成功提示里打印的地址 |
 
 ### 本地演练（不碰线上）
 
@@ -95,6 +98,22 @@ SIMULATE=1 REMOTE_DIR=/tmp/hj-deploy ./deploy/deploy.sh --rollback
 ```
 
 模拟模式不需要 ssh，会在本地起一个 server 对 8 个入口做真实冒烟，并写入 `unit.preview` 供检查；systemd 操作自动跳过。发布前建议先跑一遍。
+
+### Staging（SSH 隧道）
+
+当前域名 DNS 没有 API 权限，staging 绑定在 HK 机 `127.0.0.1:8096`，不暴露公网；用 SSH 隧道预览：
+
+```bash
+./deploy/staging.sh                 # 发布当前工作树
+./deploy/staging.sh --status
+./deploy/staging.sh --rollback
+
+ssh -N -L 8096:127.0.0.1:8096 hk-happyjenny
+# 浏览器打开 http://127.0.0.1:8096/
+```
+
+- 服务名 `happyjenny-staging`，目录 `/opt/happyjenny-staging`，独立 metrics。
+- 以后有 DNS 权限时：加 `staging.happyjenny.ardorbot.com` A 记录 → `47.243.239.7`，再加 Caddy Basic Auth 反代到 `127.0.0.1:8096`；服务本身不用改。
 
 ### 脚本流程
 

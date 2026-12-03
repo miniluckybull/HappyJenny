@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #05060a; }
+  body { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; color: #f3f3f3; }
+  .page {
+    position: relative;
+    width: 1080px;
+    height: 1440px;
+    overflow: hidden;
+    padding: 78px 82px;
+    background:
+      radial-gradient(circle at 1px 1px, rgba(56,52,255,.26) 1px, transparent 1.4px) 0 0 / 44px 44px,
+      radial-gradient(1100px 700px at 82% -12%, rgba(56,52,255,.38), transparent 62%),
+      #05060a;
+  }
+  .label { color: #c8cad4; font-size: 21px; font-weight: 700; letter-spacing: .18em; }
+  h1 { margin-top: 28px; font-size: 108px; line-height: 1.06; letter-spacing: -.06em; font-weight: 800; }
+  h1 em { font-style: normal; color: #c6d32d; }
+  .sub { margin-top: 22px; color: #c8cad4; font-size: 33px; letter-spacing: .02em; }
+  .badge { display: inline-block; margin-top: 24px; padding: 10px 18px; border: 1px solid rgba(198,211,45,.45); color: #c6d32d; font-size: 20px; letter-spacing: .08em; }
+  .cards { position: relative; height: 660px; margin-top: 26px; }
+  .phone { position: absolute; width: 300px; border-radius: 34px; overflow: hidden; border: 3px solid rgba(255,255,255,.15); box-shadow: 0 34px 90px rgba(0,0,0,.6); background: #0b0d14; }
+  .phone img { display: block; width: 100%; height: 520px; object-fit: cover; object-position: top center; }
+  .p1 { left: 6px; top: 108px; transform: rotate(-7deg); }
+  .p2 { left: 372px; top: 24px; width: 336px; z-index: 2; transform: rotate(2deg); }
+  .p3 { right: 2px; top: 138px; transform: rotate(7deg); }
+  .foot { position: absolute; left: 82px; right: 82px; bottom: 64px; display: flex; justify-content: space-between; color: #9296a6; font-size: 21px; letter-spacing: .05em; }
+  .foot strong { color: #f3f3f3; }
+
+  h2 { margin-top: 26px; font-size: 74px; line-height: 1.12; letter-spacing: -.05em; font-weight: 800; }
+  h2 em { font-style: normal; color: #c6d32d; }
+  .rows { display: grid; gap: 24px; margin-top: 44px; }
+  .row { display: grid; grid-template-columns: 230px 1fr; gap: 32px; align-items: center; min-height: 300px; padding: 24px; border: 1px solid rgba(200,202,212,.18); background: rgba(11,13,20,.72); }
+  .row img { width: 230px; height: 270px; object-fit: cover; object-position: top center; border-radius: 18px; background: #0b0d14; }
+  .row h3 { font-size: 40px; line-height: 1.2; letter-spacing: -.035em; }
+  .row p { margin-top: 12px; color: #c8cad4; font-size: 23px; line-height: 1.65; }
+  .row span { display: inline-block; margin-top: 16px; color: #c6d32d; font-size: 19px; letter-spacing: .08em; }
+  .note { position: absolute; left: 82px; right: 82px; bottom: 64px; color: #9296a6; font-size: 21px; letter-spacing: .03em; }
+
+  .story { margin-top: 34px; max-width: 860px; color: #c8cad4; font-size: 27px; line-height: 1.8; }
+  .promises { list-style: none; margin-top: 42px; display: grid; gap: 18px; }
+  .promises li { display: grid; grid-template-columns: 150px 1fr; align-items: baseline; padding: 24px 26px; border: 1px solid rgba(200,202,212,.18); background: rgba(11,13,20,.7); }
+  .promises strong { color: #c6d32d; font-size: 30px; letter-spacing: .02em; }
+  .promises span { color: #c8cad4; font-size: 24px; line-height: 1.6; }
+  .cta { position: absolute; left: 82px; right: 82px; bottom: 64px; padding-top: 22px; border-top: 1px solid rgba(200,202,212,.18); color: #f3f3f3; font-size: 25px; letter-spacing: .03em; }
+</style>
+</head>
+<body>
+
+<section class="page" id="p1">
+  <div class="label">HAPPYJENNY · 免费儿童游戏</div>
+  <h1>3 个免费<br><em>儿童游戏</em></h1>
+  <div class="sub">无广告 · 无内购 · 不用下载</div>
+  <div class="badge">浏览器打开就能玩</div>
+  <div class="cards">
+    <div class="phone p1"><img src="assets/sound-island.png" alt=""></div>
+    <div class="phone p2"><img src="assets/new-life.png" alt=""></div>
+    <div class="phone p3"><img src="assets/planet-table-720.png" alt=""></div>
+  </div>
+  <div class="foot"><span><strong>HappyJenny</strong> 妞宝的游戏乐园</span><span>手机 / 平板 / 电脑</span></div>
+</section>
+
+<section class="page" id="p2">
+  <div class="label">3 个游戏 · 3 种玩法</div>
+  <h2>不用注册，<br><em>打开就玩</em></h2>
+  <div class="rows">
+    <article class="row">
+      <img src="assets/sound-island.png" alt="">
+      <div>
+        <h3>妞宝声音小岛</h3>
+        <p>听整词、拆声音、找字母。一局 6 个小挑战，没有倒计时，也不扣星。</p>
+        <span>自然拼读 · 英语启蒙</span>
+      </div>
+    </article>
+    <article class="row">
+      <img src="assets/planet-table-720.png" alt="">
+      <div>
+        <h3>乘法小星球</h3>
+        <p>口诀点读、分级闯关、一分钟快算和错题复习，练过的题会留下来。</p>
+        <span>乘法 · 口算</span>
+      </div>
+    </article>
+    <article class="row">
+      <img src="assets/new-life.png" alt="">
+      <div>
+        <h3>你的新生活</h3>
+        <p>捏脸换装，再去三个世界跳跃冒险。95 种造型，自己搭自己的样子。</p>
+        <span>换装 · 平台跳跃</span>
+      </div>
+    </article>
+  </div>
+  <div class="note">全部免费，无广告、无内购；游戏进度只存在本机。</div>
+</section>
+
+<section class="page" id="p3">
+  <div class="label">WHY FREE · 为什么免费</div>
+  <h2>一个爸爸用 AI<br><em>给女儿做的</em></h2>
+  <p class="story">女儿说想要一个能换衣服的游戏，我就用 AI 做了这个。后来有了声音小岛和乘法小星球。没有广告，也没有内购。</p>
+  <ul class="promises">
+    <li><strong>免费</strong><span>不卖课、不卖会员；赞助自愿，不解锁任何功能。</span></li>
+    <li><strong>干净</strong><span>无广告、无内购、无社交，不采集个人信息。</span></li>
+    <li><strong>轻</strong><span>不用下载、不用注册，浏览器打开就能玩。</span></li>
+  </ul>
+  <div class="cta">入口在主页简介 · 搜 HappyJenny</div>
+</section>
+
+</body>
+</html>
