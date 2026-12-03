@@ -99,6 +99,21 @@ SIMULATE=1 REMOTE_DIR=/tmp/hj-deploy ./deploy/deploy.sh --rollback
 
 模拟模式不需要 ssh，会在本地起一个 server 对 8 个入口做真实冒烟，并写入 `unit.preview` 供检查；systemd 操作自动跳过。发布前建议先跑一遍。
 
+### GitHub Actions 部署（不依赖当前网络）
+
+工作流：`.github/workflows/deploy.yml`，仅 `workflow_dispatch` 手动触发。
+
+```bash
+gh workflow run deploy.yml -R miniluckybull/HappyJenny -f environment=production
+gh run watch -R miniluckybull/HappyJenny
+```
+
+- Secrets：`DEPLOY_SSH_KEY`（专用 ed25519 私钥）、`DEPLOY_KNOWN_HOSTS`。
+- 一次性把公钥加入服务器 `/root/.ssh/authorized_keys`；撤销 = 删公钥 + 删 secret。
+- runner 从 GitHub 出网，办公网络封 22 也能部署。
+- 生产 / staging 都走 `deploy.sh`，冒烟失败自动回滚。
+- 这是 root 级 deploy key，泄露时立即删公钥并轮换 secret。
+
 ### Staging（公网 + SSH 隧道）
 
 公网地址（Basic Auth + `noindex`）：

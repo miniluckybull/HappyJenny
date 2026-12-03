@@ -31,7 +31,7 @@
 | CONTENT-002 | 前四周 12 条内容 | 内容 | doing | P1 | 内容 | 001 图文完成；其余待做 |
 | CONTENT-004 | 001 图文内容包（封面/2 卡/文案/三审） | 内容 | done | P0 | 内容 | `ops/content/001-free-no-ads/`；故事线已确认（女儿 7 岁二年级）；三审已自检 |
 | PRODUCT-001 | 显示名改名（星际大冒险 / 疯狂的小九九） | 产品 | done | P0 | 开发 | 首页/标题屏/静态包/预览/回归断言；线上 `20261203-084550`（commit `2ee70aa`） |
-| OPS-014 | GitHub Actions 部署通道（不依赖办公网络） | 运维 | todo | P0 | 开发 | 待批准专用 deploy key；runner 部署 + 冒烟，之后 `gh workflow run` |
+| OPS-014 | GitHub Actions 部署通道（不依赖办公网络） | 运维 | doing | P0 | 开发 | workflow + 两个 secret 已配；等公钥加入后首跑 |
 | CONTENT-005 | 001 视频号 15s | 内容 | todo | P1 | 制作 | Playwright 录屏 + ffmpeg；`sph-001` |
 | CONTENT-003 | 私域种子群（30–50 位家长） | 增长 | todo | P1 | 你 | 群规 + 每周反馈 1 次 |
 | GROWTH-001 | 短链 / 二维码归因 | 增长 | todo | P1 | 开发 | `?c=` 已可用；扫码点击可统计 |
@@ -57,5 +57,5 @@
 
 | 事项 | 等谁 | 需要什么 |
 | --- | --- | --- |
-| 办公网络 SSH | 你 | 放行出站 22，或批准 GitHub Actions deploy key（推荐） |
+| 办公网络 SSH | 你 | 放行出站 22，或 GitHub Actions 首跑通过后即绕过 |
 | 付费投放 | 合规 | 角色未换皮前不做 |

@@ -1,0 +1,68 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        default: production
+        type: choice
+        options:
+          - production
+          - staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          ssh -o BatchMode=yes -o ConnectTimeout=10 root@47.243.239.7 'echo ssh-ok'
+
+      - name: Deploy production
+        if: inputs.environment == 'production'
+        env:
+          MODE: system
+          REMOTE_DIR: /opt/happyjenny
+          CHECK_HOST: 127.0.0.1
+          ALLOW_NET: ""
+        run: ./deploy/deploy.sh root@47.243.239.7 8095
+
+      - name: Deploy staging
+        if: inputs.environment == 'staging'
+        env:
+          MODE: system
+          REMOTE_DIR: /opt/happyjenny-staging
+          BIND_HOST: 127.0.0.1
+          CHECK_HOST: 127.0.0.1
+          ALLOW_NET: ""
+          SERVICE_NAME: happyjenny-staging
+          PUBLIC_URL: "https://staging.happyjenny.ardorbot.com/"
+        run: ./deploy/deploy.sh root@47.243.239.7 8096

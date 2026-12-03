@@ -74,6 +74,13 @@
 - 落地：2026-12-03 `20261203-084550`（生产）；staging 已同步 `20261203-085456`。
 - 复审：换皮完成 / 出现投诉时。
 
+## D-011 GitHub Actions 部署通道（2026-12-03）
+
+- 决策：新增 `workflow_dispatch` 部署通道，专用 ed25519 key，私钥存 GitHub secret；不依赖办公/家庭网络。
+- 理由：办公网络间歇封 22，阿里云无拦截记录；runner 从 GitHub 出网不受影响。
+- 代价：root 级 deploy key 存在 GitHub secrets；需轮换。
+- 复审：key 泄露 / 人员变更。
+
 ## 待决
 
 | ID | 事项 | 选项 | 截止 |

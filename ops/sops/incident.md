@@ -51,7 +51,7 @@
 - 现象：办公网络到 HK 的 22 端口间歇超时，443 正常（站点 200）；同一时间外部探测 200。
 - 排除：服务器 `nft` / `iptables` / `ipset` / `hosts.deny` 均无规则；`sshd` 正常监听；`/var/log/auth.log` 没有该出口 IP 的记录；阿里云安全中心无拦截记录。
 - 判断：办公路由器 / 多 WAN 出口对 SSH 的策略或链路问题，不是服务器 OS，也不是阿里云边缘。
-- 处理：换网络（手机热点）临时恢复 SSH；长期用 GitHub Actions / Workbench 等不依赖当前网络的部署通道。
+- 处理：换网络（手机热点）临时恢复 SSH；长期用 GitHub Actions（`.github/workflows/deploy.yml`，runner 出网）或 Workbench。
 - 不要：在阿里云加白不存在的拦截记录；在服务器装 fail2ban 解决；把办公出口 IP 当成固定 IP。
 - 备注：HTTP 出口与 SSH 出口可能是不同公网 IP（例：`.243` / `.12`），不要只按一个 IP 判断。
 
