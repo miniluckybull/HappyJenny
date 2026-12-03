@@ -61,16 +61,22 @@ BIND_HOST="${BIND_HOST:-0.0.0.0}"
 PUBLIC_URL="${PUBLIC_URL:-https://happyjenny.ardorbot.com/}"
 RELEASES="$REMOTE_DIR/releases"
 SIM_PORT="${SIM_PORT:-18095}"
+# 复用一条 SSH 连接，减少认证次数（也降低 fail2ban / 云安全误封的概率）。
+SSH_CTL="${TMPDIR:-/tmp}/hj-ssh-$$-%r@%h:%p"
+SSH_OPTS=(-o ControlMaster=auto -o "ControlPath=$SSH_CTL" -o ControlPersist=5m)
+SSH_OPTS_STR="-o ControlMaster=auto -o ControlPath=$SSH_CTL -o ControlPersist=5m"
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+ssh_run() { ssh "${SSH_OPTS[@]}" "$@"; }
 
 # 在远程（或本地模拟）执行一段 bash 脚本；脚本通过 $1/$2... 取参数。
 remote_script() {
   if [ "$SIMULATE" = 1 ]; then
     bash -s "$@"
   else
-    ssh "$SSH_HOST" 'bash -s' "$@"
+    ssh_run "$SSH_HOST" 'bash -s' "$@"
   fi
 }
 
@@ -80,7 +86,7 @@ push_dist() {
     mkdir -p "$dest/dist"
     rsync -a --delete dist/ "$dest/dist/"
   else
-    rsync -az --delete dist/ "$SSH_HOST:$dest/dist/"
+    rsync -az --delete -e "ssh $SSH_OPTS_STR" dist/ "$SSH_HOST:$dest/dist/"
   fi
 }
 
@@ -89,7 +95,7 @@ push_server() {
   if [ "$SIMULATE" = 1 ]; then
     cp deploy/server.mjs "$dest/server.mjs"
   else
-    rsync -az deploy/server.mjs "$SSH_HOST:$dest/server.mjs"
+    rsync -az -e "ssh $SSH_OPTS_STR" deploy/server.mjs "$SSH_HOST:$dest/server.mjs"
   fi
 }
 
@@ -110,9 +116,9 @@ REMOTE
     return 0
   fi
   if [ "$MODE" = system ]; then
-    printf '%s\n' "$unit" | ssh "$SSH_HOST" "sudo tee /etc/systemd/system/$SERVICE_NAME.service >/dev/null && sudo systemctl daemon-reload && sudo systemctl enable $SERVICE_NAME >/dev/null 2>&1"
+    printf '%s\n' "$unit" | ssh_run "$SSH_HOST" "sudo tee /etc/systemd/system/$SERVICE_NAME.service >/dev/null && sudo systemctl daemon-reload && sudo systemctl enable $SERVICE_NAME >/dev/null 2>&1"
   else
-    printf '%s\n' "$unit" | ssh "$SSH_HOST" "mkdir -p ~/.config/systemd/user && cat > ~/.config/systemd/user/$SERVICE_NAME.service && systemctl --user daemon-reload && (systemctl --user enable $SERVICE_NAME 2>/dev/null || true)"
+    printf '%s\n' "$unit" | ssh_run "$SSH_HOST" "mkdir -p ~/.config/systemd/user && cat > ~/.config/systemd/user/$SERVICE_NAME.service && systemctl --user daemon-reload && (systemctl --user enable $SERVICE_NAME 2>/dev/null || true)"
   fi
 }
 
@@ -141,9 +147,9 @@ restart_service() {
     sim_stop
     sim_start
   elif [ "$MODE" = system ]; then
-    ssh "$SSH_HOST" "sudo systemctl restart $SERVICE_NAME"
+    ssh_run "$SSH_HOST" "sudo systemctl restart $SERVICE_NAME"
   else
-    ssh "$SSH_HOST" "systemctl --user restart $SERVICE_NAME"
+    ssh_run "$SSH_HOST" "systemctl --user restart $SERVICE_NAME"
   fi
 }
 
@@ -153,7 +159,7 @@ smoke() {
     if [ "$SIMULATE" = 1 ]; then
       code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 5 "http://127.0.0.1:$SIM_PORT$p" || true)
     elif [ "$MODE" = system ]; then
-      code=$(ssh "$SSH_HOST" "curl -s -o /dev/null -w '%{http_code}' --connect-timeout 8 http://127.0.0.1:$PORT$p" || true)
+      code=$(ssh_run "$SSH_HOST" "curl -s -o /dev/null -w '%{http_code}' --connect-timeout 8 http://127.0.0.1:$PORT$p" || true)
     else
       code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 8 "http://$CHECK_HOST:$PORT$p" || true)
     fi
