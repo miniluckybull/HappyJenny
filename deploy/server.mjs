@@ -3,7 +3,7 @@
 // 用法: node server.mjs   (环境变量: PORT / HOST / STATIC_ROOT / ALLOW_NET / METRICS_DIR)
 import { createServer } from "node:http";
 import { readFile, stat, appendFile } from "node:fs/promises";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,7 +28,8 @@ const rate = new Map();
 let metricsReady = true;
 let salt = "";
 try {
-  mkdirSync(METRICS_DIR, { recursive: true });
+  mkdirSync(METRICS_DIR, { recursive: true, mode: 0o700 });
+  try { chmodSync(METRICS_DIR, 0o700); } catch { /* best effort */ }
   const saltFile = join(METRICS_DIR, ".salt");
   try { salt = readFileSync(saltFile, "utf8").trim(); } catch { salt = ""; }
   if (!salt) {
@@ -163,7 +164,7 @@ async function handleEvent(req, res) {
   if (!allow(hash)) { res.writeHead(429, { "retry-after": "60" }).end(); return; }
 
   const record = { ts: new Date().toISOString(), ...event, u: hash };
-  appendFile(join(METRICS_DIR, `${utcDay()}.ndjson`), `${JSON.stringify(record)}\n`)
+  appendFile(join(METRICS_DIR, `${utcDay()}.ndjson`), `${JSON.stringify(record)}\n`, { mode: 0o600 })
     .catch((error) => console.error(`metrics write failed: ${error.message}`));
 
   res.writeHead(204, { "cache-control": "no-store" }).end();

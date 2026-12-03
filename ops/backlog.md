@@ -5,25 +5,26 @@
 
 ## 本周三个押注
 
-1. **埋点 + 隐私说明上线**：代码与本地验证完成，待首次版本化发布。
-2. **首次版本化发布**：低峰期执行，失败自动回滚。
-3. **内容包 001**：埋点上线后开始做脚本与录屏。
+1. **首份真实日报**：埋点已上线，先攒 14 天基线（每日 WGC）。
+2. **内容包 001**：可以开始脚本与录屏，发布仍由人点。
+3. **staging**：仍未做，内容量上来前补。
 
 ## 任务
 
 | ID | 任务 | 类型 | 状态 | 优先级 | 负责人 | 验收 / 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
 | OPS-001 | 建立 `ops/` 文档与 4 个 SOP | 运维 | done | P0 | 制作人 | 本目录；`sops/` 4 份 |
-| OPS-002 | 版本化发布 + 一键回滚 + 冻结 | 运维 | done | P0 | 开发 | `deploy/deploy.sh`；本地模拟通过；`deploy/README.md`；下次发布启用 |
+| OPS-002 | 版本化发布 + 一键回滚 + 冻结 | 运维 | done | P0 | 开发 | 2026-12-03 首次发布 `20261203-053052`；legacy 回滚点保留；线上 8 入口 200 |
 | OPS-003 | GitHub Actions CI（check/build/verify） | 运维 | done | P0 | 开发 | `.github/workflows/ci.yml`；本地 `npm run verify` 通过；待推送后看首跑 |
-| OPS-004 | 埋点 MVP（`/api/e` + NDJSON + 日报） | 数据 | review | P0 | 开发 | 代码 + 本地 E2E（pv/click/start/complete、c= 传递、rollup）通过；待发布 |
+| OPS-004 | 埋点 MVP（`/api/e` + NDJSON + 日报） | 数据 | done | P0 | 开发 | 线上 `/api/e` 204；pv/click/start/complete 已落盘；`c=` 贯穿；rollup 通过 |
 | OPS-005 | staging 环境 + Basic Auth | 运维 | todo | P0 | 开发 | 需批准改 DNS / Caddy |
 | OPS-006 | Hub 常开（现有 Mac，D-009） | 运维 | doing | P1 | 你 | 现有 Mac 跑 14 天稳定性观察；`dsh web` + launchd |
 | OPS-007 | 发布 / 内容 / 故障 SOP | 运维 | done | P0 | 制作人 | `sops/*.md` |
-| OPS-008 | 隐私说明页（与埋点一致） | 合规 | review | P0 | 开发 | `/privacy` + 页脚入口 + verify 断言通过；待发布 |
-| OPS-009 | 周报自动化（WGC + 异常） | 数据 | todo | P1 | 分析 | 依赖 OPS-004 |
-| OPS-010 | 昨日匿名日报 rollup | 数据 | done | P0 | 开发 | `scripts/metrics-rollup.mjs`；`npm run metrics` |
-| OPS-011 | 线上埋点验证（首日数据） | 数据 | todo | P0 | 开发 | 发布后 24h：有 pv/click/start，NDJSON 可读，隐私页可访问 |
+| OPS-008 | 隐私说明页（与埋点一致） | 合规 | done | P0 | 开发 | `/privacy` 线上 200；verify 断言通过；页脚入口 |
+| OPS-009 | 周报自动化（WGC + 异常） | 数据 | todo | P1 | 分析 | 依赖首日数据 |
+| OPS-010 | 昨日匿名日报 rollup | 数据 | done | P0 | 开发 | `scripts/metrics-rollup.mjs`；`npm run metrics`；线上实测通过 |
+| OPS-011 | 线上埋点验证（首日数据） | 数据 | done | P0 | 开发 | 2026-12-03：6 条测试事件（已清理）；端点 204、`u` 日盐哈希、`c=` 正常 |
+| OPS-012 | 14 天基线报告（WGC / 漏斗 / 来源） | 数据 | todo | P0 | 分析 | 2026-12-17 出第一份 |
 | RISK-001 | 乔巴 IP：对外用“太空探险”，暂不改名 | 合规 | doing | P0 | 内容 | D-008；每条内容三审；不做付费投放 |
 | RISK-002 | “试卷炸学校”对外别名 | 合规 | doing | P0 | 内容 | 平台文案统一用别名 |
 | CONTENT-001 | 录屏 / 剪辑管线（Playwright + ffmpeg） | 内容 | todo | P1 | 制作 | 3 条样片；9:16 1080p |
@@ -37,6 +38,12 @@
 - 功能：CI 绿 + `npm run verify` 绿 + 截图（390/1440）+ 线上 URL + 回滚点。
 - 内容：视频 / 封面 / 文案 / 标签齐全 + 三审 + 排期 + `c=`。
 - 运维：变更前有回滚路径，变更后有冒烟证据。
+
+## 发布记录
+
+| 日期 | release | commit | 内容 |
+| --- | --- | --- | --- |
+| 2026-12-03 | `20261203-053052` | `7fcc14f` | 首次版本化发布；匿名埋点 + 隐私说明；legacy 回滚点 `legacy-20261203-053052` |
 
 ## 阻塞项
 

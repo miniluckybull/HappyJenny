@@ -214,7 +214,7 @@ REMOTE
   push_server "$rel_dir"
 
   commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
-  dirty=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+  dirty=$(git status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' ')
   remote_script "$rel_dir" "$rel_id" "$commit" "$dirty" "$(date -u +%FT%TZ)" <<'REMOTE'
 set -euo pipefail
 DIR="$1"; ID="$2"; COMMIT="$3"; DIRTY="$4"; BUILT="$5"

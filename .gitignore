@@ -41,3 +41,6 @@ playwright-report
 
 # Runtime analytics data (never commit)
 var/
+
+# Generated smoke screenshots
+smoke-*.png

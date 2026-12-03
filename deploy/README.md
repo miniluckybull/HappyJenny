@@ -21,6 +21,7 @@
 - 线上地址: **https://happyjenny.ardorbot.com/**（免 ICP 备案）
 - DNS: 阿里云 DNS A 记录 happyjenny → 47.243.239.7（TTL 600，2026-11-27 切换）
 - 回滚: 硅谷 inji-server 的 happyjenny 服务与 Caddy 块仍保留；回滚 = DNS A 记录改回 170.106.66.64（注意硅谷证书桥接后不再自动续期，回滚窗口受证书有效期约束）
+- 当前 release: `20261203-053052`（2026-12-03 首次版本化发布；legacy 回滚点 `legacy-20261203-053052` 保留）
 - 自愿赞助页: `/sponsor`（🍦2元棒冰 / 🧋8元奶茶 / ☕18元咖啡，微信个人收款码），首页游戏列表下方有入口。收款码图片: `public/images/sponsor-wechat.png`。设计说明见 `docs/plans/2026-11-26-sponsor-page-design.md`。
 - 历史: 2026-11-26 首发于腾讯云硅谷（170.106.66.64），大陆晚高峰实测约 87KB/s、3MB 资源加载 35–60s，故迁港。
 
