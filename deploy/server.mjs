@@ -19,14 +19,16 @@ const ALLOW_NET = (process.env.ALLOW_NET ?? "192.168.0.,127.0.0.1,::1,::ffff:127
 
 // 匿名事件目录：默认放在 server.mjs 同级 var/metrics；部署时由 systemd 指到 release 之外的持久目录。
 const METRICS_DIR = resolve(process.env.METRICS_DIR || join(HERE, "var", "metrics"));
-const EVENTS = new Set(["pv", "game_click", "game_start", "game_complete", "sponsor_view", "sponsor_click", "share"]);
+const EVENTS = new Set(["pv", "game_click", "game_start", "game_complete", "sponsor_view", "sponsor_click", "share", "game_feedback"]);
 const GAMES = new Set(["new-life", "space-adventure", "exam-game", "sound-island", "planet-game"]);
+const FEEDBACK_TOPICS = new Set(["gameplay", "controls", "visual-audio", "learning", "new-content"]);
 const RATE_LIMIT = 120;
 const RATE_WINDOW_MS = 60_000;
 const RETENTION_DAYS = Number(process.env.METRICS_RETENTION_DAYS || 180);
+const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const rate = new Map();
 
-// 启动时清理超过保留期的原始事件；聚合数据由日报脚本另行保留。
+// 启动及运行期间每日清理超过保留期的原始事件；内部日报由运营流程另行保留。
 function pruneOldMetrics() {
   const cutoff = Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
   let removed = 0;
@@ -132,6 +134,12 @@ setInterval(() => {
   }
 }, RATE_WINDOW_MS).unref();
 
+setInterval(() => {
+  if (!metricsReady) return;
+  const removed = pruneOldMetrics();
+  if (removed) console.log(`metrics pruned: ${removed}`);
+}, PRUNE_INTERVAL_MS).unref();
+
 function parseEvent(raw) {
   if (!raw || typeof raw !== "object" || !EVENTS.has(raw.e)) return null;
   const event = {
@@ -147,6 +155,26 @@ function parseEvent(raw) {
   }
   if (raw.tier !== undefined) event.tier = clean(raw.tier, 16);
   if (raw.ch !== undefined) event.ch = clean(raw.ch, 16);
+
+  if (raw.e === "game_feedback") {
+    if (!event.g) return null;
+    if (typeof raw.rating !== "number" || !Number.isInteger(raw.rating) || raw.rating < 1 || raw.rating > 5) return null;
+    event.rating = raw.rating;
+
+    if (raw.topics !== undefined) {
+      if (!Array.isArray(raw.topics) || raw.topics.length > 3) return null;
+      if (raw.topics.some((topic) => typeof topic !== "string" || !FEEDBACK_TOPICS.has(topic))) return null;
+      const topics = [...new Set(raw.topics)];
+      if (topics.length) event.topics = topics;
+    }
+
+    if (raw.message !== undefined) {
+      if (typeof raw.message !== "string") return null;
+      const message = raw.message.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
+      if (message.length > 500) return null;
+      if (message) event.message = message;
+    }
+  }
   return event;
 }
 
@@ -183,8 +211,14 @@ async function handleEvent(req, res) {
   if (!allow(hash)) { res.writeHead(429, { "retry-after": "60" }).end(); return; }
 
   const record = { ts: new Date().toISOString(), ...event, u: hash };
-  appendFile(join(METRICS_DIR, `${utcDay()}.ndjson`), `${JSON.stringify(record)}\n`, { mode: 0o600 })
-    .catch((error) => console.error(`metrics write failed: ${error.message}`));
+  try {
+    // In particular, a feedback acknowledgement must mean the suggestion is safely on disk.
+    await appendFile(join(METRICS_DIR, `${utcDay()}.ndjson`), `${JSON.stringify(record)}\n`, { mode: 0o600 });
+  } catch (error) {
+    console.error(`metrics write failed: ${error.message}`);
+    res.writeHead(500, { "cache-control": "no-store" }).end();
+    return;
+  }
 
   res.writeHead(204, { "cache-control": "no-store" }).end();
 }

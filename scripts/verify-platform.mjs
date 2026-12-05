@@ -17,8 +17,18 @@ const MIME = {
   ".webmanifest": "application/manifest+json", ".wasm": "application/wasm",
   ".mp3": "audio/mpeg", ".ttf": "font/ttf", ".svg": "image/svg+xml",
 };
+const feedbackEvents = [];
 const server = createServer(async (req, res) => {
-  if (req.method === "POST" && req.url === "/api/e") { req.resume(); res.writeHead(204, { "cache-control": "no-store" }).end(); return; }
+  if (req.method === "POST" && req.url === "/api/e") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    try {
+      const event = JSON.parse(body);
+      if (event.e === "game_feedback") feedbackEvents.push(event);
+    } catch { /* analytics requests are irrelevant to this browser fixture */ }
+    res.writeHead(204, { "cache-control": "no-store" }).end();
+    return;
+  }
   try {
     let raw = decodeURIComponent((req.url || "/").split("?")[0]);
     if (raw === "/space-adventure" || raw === "/sponsor" || raw === "/privacy") raw = "/index.html";
@@ -50,15 +60,21 @@ const errors = [];
 // 离线回归期间，浏览器会为“离线时被跳过的分析请求/缓存探测”记录网络错误；
 // 这是预期噪声，只在这段窗口内忽略，不影响真实在线错误。
 let offlineWindow = false;
+let feedbackFailureWindow = false;
 const attachChecks = (page, label) => {
   page.on("pageerror", (error) => errors.push(`${label}: ${error.message}`));
   page.on("console", (message) => {
     if (message.type() !== "error") return;
     const text = message.text();
     if (offlineWindow && text.includes("ERR_INTERNET_DISCONNECTED")) return;
+    if (feedbackFailureWindow && text.includes("500")) return;
     errors.push(`${label}: ${text}`);
   });
-  page.on("response", (response) => { if (response.status() >= 400) errors.push(`${label}: ${response.status()} ${response.url()}`); });
+  page.on("response", (response) => {
+    if (response.status() < 400) return;
+    if (feedbackFailureWindow && response.status() === 500 && new URL(response.url()).pathname === "/api/e") return;
+    errors.push(`${label}: ${response.status()} ${response.url()}`);
+  });
 };
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 const openLauncher = async (page) => {
@@ -87,6 +103,70 @@ try {
     manifest: document.querySelector("link[rel='manifest']")?.getAttribute("href"),
   }));
   assert(metrics.manifest === "./manifest.webmanifest", "PWA manifest missing");
+  assert(await page.locator("[data-game-card]").count() === 5, "Expected five enriched game cards");
+  assert(await page.locator(".game-description").count() === 5, "Every game needs a full introduction");
+  assert(await page.locator(".game-highlights").count() === 5, "Every game needs concrete highlights");
+  assert(await page.locator(".site-header").evaluate((element) => getComputedStyle(element).position) === "sticky", "Sponsor header should remain visible while scrolling");
+
+  // 玩家评价：必填校验、真实提交、成功反馈、本机评分回执；建议正文不写入 localStorage。
+  const feedbackMessage = "希望增加双人合作模式，再多一些可以探索的世界。";
+  await page.locator("[data-feedback='new-life']").click();
+  let feedbackForm = page.locator("#feedback-new-life");
+  await feedbackForm.getByRole("button", { name: "提交评价" }).click();
+  assert((await feedbackForm.getByRole("alert").innerText()).includes("先给这款游戏打个分"), "Empty rating validation missing");
+  await feedbackForm.getByRole("radio", { name: "5 星", exact: true }).check();
+  await feedbackForm.getByRole("button", { name: "玩法与关卡", exact: true }).click();
+  await page.locator("#message-new-life").fill(feedbackMessage);
+  const feedbackResponse = page.waitForResponse((response) => response.url().endsWith("/api/e") && response.request().method() === "POST");
+  await feedbackForm.getByRole("button", { name: "提交评价" }).click();
+  assert((await feedbackResponse).status() === 204, "Feedback submission failed");
+  await page.getByText("谢谢，你的建议已送到！", { exact: true }).waitFor();
+  await page.waitForFunction(() => document.activeElement?.classList.contains("feedback-success"));
+  assert(feedbackEvents.length === 1, "Feedback request was not captured");
+  assert(feedbackEvents[0].g === "new-life" && feedbackEvents[0].rating === 5, "Feedback game or rating mismatch");
+  assert(JSON.stringify(feedbackEvents[0].topics) === JSON.stringify(["gameplay"]), "Feedback topic mismatch");
+  assert(feedbackEvents[0].message === feedbackMessage, "Feedback message mismatch");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(SHOTS, "platform-feedback-1440.png"), fullPage: true });
+  await page.getByRole("button", { name: "完成", exact: true }).click();
+  await page.waitForFunction(() => document.activeElement?.getAttribute("data-feedback") === "new-life");
+  await page.reload({ waitUntil: "networkidle" });
+  assert((await page.locator("[data-feedback='new-life']").innerText()).includes("已评价 5 星"), "Feedback receipt did not survive reload");
+  const receiptStorage = await page.evaluate(() => JSON.parse(localStorage.getItem("happyjenny-feedback-receipts-v1") || "{}"));
+  assert(receiptStorage["new-life"]?.rating === 5, "Saved feedback rating mismatch");
+  assert(Object.keys(receiptStorage["new-life"] || {}).sort().join(",") === "rating,submittedAt", "Receipt must only contain rating and submittedAt");
+  assert(!JSON.stringify(receiptStorage).includes(feedbackMessage), "Receipt should exclude comment text");
+
+  // 服务端失败不能显示成功，也不能清空玩家已经写好的建议。
+  await page.locator("[data-feedback='space-adventure']").click();
+  feedbackForm = page.locator("#feedback-space-adventure");
+  await feedbackForm.getByRole("radio", { name: "4 星", exact: true }).check();
+  const retryMessage = "这条建议在提交失败后应该保留。";
+  await page.locator("#message-space-adventure").fill(retryMessage);
+  await page.route("**/api/e", async (route) => {
+    const event = route.request().postDataJSON();
+    if (event.e === "game_feedback") {
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, 250));
+      await route.fulfill({ status: 500, body: "" });
+      return;
+    }
+    await route.continue();
+  });
+  feedbackFailureWindow = true;
+  const failedFeedback = page.waitForResponse((response) => response.url().endsWith("/api/e") && response.request().method() === "POST");
+  await feedbackForm.getByRole("button", { name: "提交评价" }).click();
+  assert(await page.locator("[data-feedback='space-adventure']").isDisabled(), "External feedback trigger should lock during submission");
+  assert(await feedbackForm.getByRole("button", { name: "收起评价" }).isDisabled(), "Close button should lock during submission");
+  assert((await failedFeedback).status() === 500, "Feedback failure fixture was not reached");
+  await page.getByText("暂时没送出去，请稍后重试。你填写的内容还在。", { exact: true }).waitFor();
+  assert(await page.locator("#message-space-adventure").inputValue() === retryMessage, "Failed feedback lost its message");
+  assert(feedbackEvents.length === 1, "Failed feedback should not reach the success fixture");
+  feedbackFailureWindow = false;
+  await page.unroute("**/api/e");
+  assert(await page.locator("[data-feedback='space-adventure']").isEnabled(), "Feedback trigger should unlock after failure");
+  await feedbackForm.getByRole("button", { name: "收起评价" }).click();
+  await page.waitForFunction(() => document.activeElement?.getAttribute("data-feedback") === "space-adventure");
 
   for (const width of [1440, 1024, 768, 375]) {
     await page.setViewportSize({ width, height: width === 375 ? 812 : 1000 });
@@ -100,6 +180,21 @@ try {
     assert(entries.every((entry) => entry.left >= 0 && entry.right <= width && entry.height >= 100), `${width}px game entries clipped or too small`);
     if (width === 1440 || width === 768 || width === 375) {
       await page.screenshot({ path: join(SHOTS, `platform-${width}.png`), fullPage: true });
+    }
+    if (width === 375) {
+      await page.locator("[data-feedback='new-life']").click();
+      feedbackForm = page.locator("#feedback-new-life");
+      await feedbackForm.waitFor();
+      assert(!await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), "Feedback 375px horizontal overflow");
+      assert(await page.locator("[data-sponsor]").isVisible(), "Sticky sponsor entry hidden on mobile");
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: join(SHOTS, "platform-feedback-375.png"), fullPage: true });
+      await feedbackForm.getByRole("button", { name: "收起评价" }).click();
+      await page.evaluate(() => window.scrollTo(0, 900));
+      await page.waitForTimeout(120);
+      const stickySponsor = await page.locator("[data-sponsor]").boundingBox();
+      assert(stickySponsor && stickySponsor.y >= 0 && stickySponsor.y + stickySponsor.height <= 812, "Sponsor entry does not stick while scrolling mobile games");
+      await page.evaluate(() => window.scrollTo(0, 0));
     }
   }
 
@@ -317,7 +412,7 @@ try {
   await touchContext.close();
 
   assert(errors.length === 0, errors.join("\n"));
-  console.log(`PLATFORM VERIFY OK: five clicked entries, sponsor page (3 tiers + QR + pledge, 1440/375), SPA return, 375/768/1024/1440 layouts, Sound Island full session + ${audioAudit.count} audio files + offline reload, tablet multi-touch + pointer capture + release stop, zero console/HTTP errors. Root resources: ${metrics.resources}.`);
+  console.log(`PLATFORM VERIFY OK: five enriched cards + clicked entries, feedback validation/submission/receipt, sticky sponsor (desktop/mobile), sponsor page (3 tiers + QR + pledge), SPA return, 375/768/1024/1440 layouts, Sound Island full session + ${audioAudit.count} audio files + offline reload, tablet multi-touch + pointer capture + release stop, zero console/HTTP errors. Root resources: ${metrics.resources}.`);
 } catch (error) {
   if (errors.length) console.error(`Browser diagnostics:\n${errors.join("\n")}`);
   throw error;

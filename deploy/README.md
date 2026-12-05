@@ -161,6 +161,8 @@ ssh hk-happyjenny 'caddy validate --config /etc/caddy/Caddyfile --adapter caddyf
 
 - 端点：`POST /api/e`（同源、无 cookie、无用户 ID、尊重 DNT）。
 - 数据：`/opt/happyjenny/var/metrics/YYYY-MM-DD.ndjson`（UTC 日期；`u` 为日盐哈希，不存原始 IP）。
+- 游戏评价：`game_feedback` 事件包含游戏 ID、1–5 星 `rating`、最多三项 `topics` 与最多 500 字的 `message`。评价由玩家主动提交，不公开展示；同源校验、4KB 请求上限和限流同样适用。
+- 日报会按游戏汇总评价数、平均评分与高频改进方向，并列出最多 20 条最新建议；Markdown / JSON 输出都不会包含 `u` 访客哈希。
 - 日报：
 
 ```bash
@@ -177,7 +179,7 @@ METRICS_DIR=/tmp/hj-metrics PORT=18096 HOST=127.0.0.1 STATIC_ROOT=dist \
 
 - 隐私说明页：`/privacy`。
 - 完成事件覆盖：声音小岛、星际冒险；其余三款暂以 `game_start` 为口径。
-- `var/` 已在 `.gitignore`，不要提交；原始事件保留 180 天，之后只留聚合。
+- `var/` 已在 `.gitignore`，不要提交；原始事件保留 180 天，服务启动时及运行期间每 24 小时自动清理。内部日报可保留评分汇总与必要的建议摘录，应按运营资料保护，不公开展示。
 
 ## 服务器组件
 

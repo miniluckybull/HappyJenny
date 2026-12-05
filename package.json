@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "check": "tsc -b",
     "preview": "vite preview",
-    "verify": "node scripts/verify-platform.mjs",
+    "verify": "node scripts/verify-feedback.mjs && node scripts/verify-platform.mjs",
     "metrics": "node scripts/metrics-rollup.mjs",
     "report": "bash scripts/daily-report.sh",
     "build:sound-island": "npm --prefix apps/sound-island run build:static && node scripts/sync-sound-island.mjs",
