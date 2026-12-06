@@ -22,7 +22,7 @@
 - DNS: 阿里云 DNS A 记录 happyjenny → 47.243.239.7（TTL 600，2026-11-27 切换）
 - 回滚: 硅谷 inji-server 的 happyjenny 服务与 Caddy 块仍保留；回滚 = DNS A 记录改回 170.106.66.64（注意硅谷证书桥接后不再自动续期，回滚窗口受证书有效期约束）
 - 当前 release 以 `--status` 为准；2026-12-05 游戏介绍与评价版 `20261205-115418`（commit `095f904`），改名版 `20261203-084550`（commit `2ee70aa`）及更早回滚点按保留策略维护
-- 自愿赞助页: `/sponsor`（🍦2元棒冰 / 🧋8元奶茶 / ☕18元咖啡，微信个人收款码），首页吸顶头部持续显示入口。收款码图片: `public/images/sponsor-wechat.png`。设计说明见 `docs/plans/2026-11-26-sponsor-page-design.md`。
+- 自愿赞助页: `/sponsor`（🍦2元棒冰 / 🧋8元奶茶 / ☕18元咖啡），首页吸顶头部持续显示入口。每档卡片直接展示对应固定金额微信码：`public/images/sponsor-wechat-{2,8,18}.webp`，扫码自动带出金额，无需手输。设计说明见 `docs/plans/2026-11-26-sponsor-page-design.md`。
 - 历史: 2026-11-26 首发于腾讯云硅谷（170.106.66.64），大陆晚高峰实测约 87KB/s、3MB 资源加载 35–60s，故迁港。
 
 验证：

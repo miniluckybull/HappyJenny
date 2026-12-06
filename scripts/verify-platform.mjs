@@ -176,6 +176,7 @@ try {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(120);
     assert(!await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), `${width}px horizontal overflow`);
+    assert(await page.evaluate(() => getComputedStyle(document.body).backgroundColor) === "rgb(245, 251, 255)", `${width}px light storybook background missing`);
     const entries = await page.locator("[data-game]").evaluateAll((elements) => elements.map((element) => {
       const rect = element.getBoundingClientRect();
       return { left: rect.left, right: rect.right, height: rect.height };
@@ -211,17 +212,35 @@ try {
   assert(await page.locator(".tier-card").count() === 3, "Expected three sponsor tiers");
   assert((await page.locator(".sponsor-main h1").innerText()).includes("棒冰"), "Sponsor heading missing");
   const qrImages = page.locator(".qr-frame img");
-  assert(await qrImages.count() >= 1, "Sponsor QR codes missing");
-  for (let index = 0; index < await qrImages.count(); index += 1) {
-    await qrImages.nth(index).scrollIntoViewIfNeeded();
-    assert(await qrImages.nth(index).evaluate((image) => image.complete && image.naturalWidth > 0), `Sponsor QR image ${index} broken`);
+  assert(await qrImages.count() === 3, "Expected one fixed-amount QR code per tier");
+  const expectedTiers = [
+    { amount: "2", name: "棒冰", src: "/images/sponsor-wechat-2.webp" },
+    { amount: "8", name: "奶茶", src: "/images/sponsor-wechat-8.webp" },
+    { amount: "18", name: "咖啡", src: "/images/sponsor-wechat-18.webp" },
+  ];
+  for (const tier of expectedTiers) {
+    const card = page.locator(`[data-amount="${tier.amount}"]`);
+    assert(await card.count() === 1, `Missing ${tier.amount} yuan sponsor card`);
+    assert((await card.locator(".tier-price").innerText()).includes(tier.amount), `${tier.name} price mismatch`);
+    const image = card.locator(".qr-frame img");
+    assert(await image.getAttribute("src") === tier.src, `${tier.name} QR mapping mismatch`);
+    assert((await image.getAttribute("alt"))?.includes(`固定金额 ${tier.amount} 元`), `${tier.name} QR alt amount mismatch`);
+    await image.scrollIntoViewIfNeeded();
+    assert(await image.evaluate((element) => element.complete && element.naturalWidth > 0), `${tier.name} QR image broken`);
   }
+  assert(await page.getByText("金额已设好，无需手动输入", { exact: true }).count() === 3, "Fixed QR guidance missing");
+  assert(!await page.getByText("金额随意", { exact: false }).count(), "Legacy manual-amount copy should be removed");
   assert(await page.getByRole("heading", { name: "自愿赞助声明" }).isVisible(), "Sponsor pledge missing");
-  await page.screenshot({ path: join(SHOTS, "sponsor-1440.png"), fullPage: true });
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.waitForTimeout(120);
-  assert(!await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), "Sponsor 375px horizontal overflow");
-  await page.screenshot({ path: join(SHOTS, "sponsor-375.png"), fullPage: true });
+  for (const width of [1440, 1024, 768, 375]) {
+    await page.setViewportSize({ width, height: width === 375 ? 812 : 1000 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(180);
+    assert(!await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), `Sponsor ${width}px horizontal overflow`);
+    assert(await page.evaluate(() => getComputedStyle(document.body).backgroundColor) === "rgb(245, 251, 255)", `Sponsor ${width}px light background missing`);
+    if (width === 1440 || width === 768 || width === 375) {
+      await page.screenshot({ path: join(SHOTS, `sponsor-${width}.png`), fullPage: true });
+    }
+  }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("link", { name: "返回乐园" }).click();
   await page.waitForSelector(".game-list");
@@ -362,6 +381,7 @@ try {
   offlineWindow = false;
   const cacheKeys = await page.evaluate(() => caches.keys());
   assert(cacheKeys.some((key) => key.startsWith("sound-island-")), "Sound Island offline cache missing");
+  assert(cacheKeys.includes("happyjenny-assets-v2-storybook"), "Storybook asset cache is not active");
   assert(cacheKeys.some((key) => key.startsWith("happyjenny-")), "Sound Island SW deleted the platform cache");
   assert(soundApiRequests.length === 0, `Static Sound Island called unavailable APIs: ${soundApiRequests.join(", ")}`);
   await page.close();

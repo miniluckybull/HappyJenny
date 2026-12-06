@@ -1,4 +1,4 @@
-const CACHE = "happyjenny-assets-v1";
+const CACHE = "happyjenny-assets-v2-storybook";
 const ASSET_DESTINATIONS = new Set(["style", "script", "image", "font", "manifest", "worker"]);
 
 self.addEventListener("install", () => self.skipWaiting());

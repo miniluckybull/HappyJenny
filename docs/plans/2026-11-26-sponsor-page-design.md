@@ -16,7 +16,7 @@ HappyJenny 主打免费、无广告、无有害信息。商业化采用**纯自�
 
 - 路由 `/sponsor`（SPA，server.mjs 无扩展名路径自动回退 index.html），React lazy 分包（JS 3.4KB + CSS 3.6KB）。
 - 首页入口：游戏列表下方一行 `.sponsor-entry`（`data-sponsor="treat"`，**不带 `data-game`**，保持冒烟断言"5 个游戏"不变）。
-- 页面区块：SUPPLY STATION 标签 + 标题"请作者吃根棒冰" → 三档卡片 → 金额随意提示 → 扫码请客（白底收款码）→ 自愿赞助声明（5 条）→ 页脚。
+- 页面区块：SUPPLY STATION 标签 + 标题"请作者吃根棒冰" → 三档固定金额卡片（每张内含对应白底收款码）→ 固定金额提示 → 自愿赞助声明（5 条）→ 页脚。
 - 标题 `document.title` 进入时设置、离开时还原。
 
 ## 视觉
@@ -25,10 +25,13 @@ HappyJenny 主打免费、无广告、无有害信息。商业化采用**纯自�
 卡片：悬浮 emoji 徽章（错峰浮动动画）、青柠 ¥ 符号、右下角蓝色辉光、hover 上浮；声明面板用 decimal-leading-zero 编号。
 动效遵守全局 `prefers-reduced-motion`。移动端 ≤600px 卡片单列、收款码双列自适应。
 
-## 收款码
+## 收款码（2026-12-06 更新）
 
-- 文件：`public/images/sponsor-wechat.png`（用户真实微信收款码，640px PNG）。当前仅微信渠道；未来加支付宝只需在 `Sponsor.tsx` 的 `QR_CODES` 数组补一项并放置对应图片。
-- 个人收款码无法限定金额，页面明示"扫码后金额随意，档位只是心意参考"。
+- `public/images/sponsor-wechat-2.webp`：棒冰，固定 ¥2。
+- `public/images/sponsor-wechat-8.webp`：奶茶，固定 ¥8。
+- `public/images/sponsor-wechat-18.webp`：咖啡，固定 ¥18。
+- `Sponsor.tsx` 的 `TIERS` 统一维护 `price`、`qr` 和档位 ID；每张卡片直接展示自己的二维码，不再共用收款码或要求扫码后手动输入金额。
+- 桌面三列，平板每行一档（左金额、右二维码），手机逐档纵排。浏览器回归逐档校验金额、图片路径、替代文本、图片加载和 1440 / 1024 / 768 / 375 布局。
 
 ## 验证
 

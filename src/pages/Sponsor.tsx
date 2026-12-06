@@ -5,20 +5,18 @@ import { trackSponsorClick, trackSponsorView } from "../lib/analytics";
 import "../sponsor.css";
 
 interface Tier {
+  id: string;
   emoji: string;
   name: string;
   price: number;
   line: string;
+  qr: string;
 }
 
 const TIERS: Tier[] = [
-  { emoji: "🍦", name: "棒冰", price: 2, line: "一口清凉，写代码的手不抖了。" },
-  { emoji: "🧋", name: "奶茶", price: 8, line: "珍珠加倍，灵感续航一整晚。" },
-  { emoji: "☕", name: "咖啡", price: 18, line: "燃料满格，新游戏加速赶来。" },
-];
-
-const QR_CODES = [
-  { src: "/images/sponsor-wechat.png", label: "微信赞赏" },
+  { id: "ice", emoji: "🍦", name: "棒冰", price: 2, line: "一口清凉，写代码的手不抖了。", qr: "/images/sponsor-wechat-2.webp" },
+  { id: "tea", emoji: "🧋", name: "奶茶", price: 8, line: "珍珠加倍，灵感续航一整晚。", qr: "/images/sponsor-wechat-8.webp" },
+  { id: "coffee", emoji: "☕", name: "咖啡", price: 18, line: "燃料满格，新游戏加速赶来。", qr: "/images/sponsor-wechat-18.webp" },
 ];
 
 const PLEDGE = [
@@ -59,31 +57,37 @@ export default function Sponsor() {
           欢迎自愿请开发者吃点小零食——这是心意，不是购买。
         </p>
 
-        <section className="tier-grid" aria-label="赞助档位">
+        <section className="tier-grid" aria-label="选择心意并微信扫码，金额已固定">
           {TIERS.map((tier, index) => (
-            <article className="tier-card" key={tier.name} style={{ "--tier-i": index } as CSSProperties}>
+            <article
+              className="tier-card"
+              key={tier.id}
+              data-tier={tier.id}
+              data-amount={tier.price}
+              style={{ "--tier-i": index } as CSSProperties}
+            >
               <span className="tier-emoji" aria-hidden="true">{tier.emoji}</span>
               <h3>{tier.name}</h3>
               <p className="tier-price"><small>¥</small>{tier.price}</p>
               <p className="tier-line">{tier.line}</p>
+              <figure className="tier-qr">
+                <span className="qr-frame">
+                  <img
+                    src={tier.qr}
+                    alt={`微信扫码赞助${tier.name}，固定金额 ${tier.price} 元`}
+                    loading={index === 0 ? "eager" : "lazy"}
+                    onClick={() => trackSponsorClick(tier.id)}
+                  />
+                </span>
+                <figcaption>
+                  <strong>微信扫一扫 · ¥{tier.price}</strong>
+                  <span>金额已设好，无需手动输入</span>
+                </figcaption>
+              </figure>
             </article>
           ))}
         </section>
-        <p className="tier-note">档位只是心意参考，扫码后金额随意，多少都是鼓励。</p>
-
-        <section className="qr-zone" aria-labelledby="qr-title">
-          <h2 id="qr-title">扫码请客</h2>
-          <div className="qr-grid">
-            {QR_CODES.map((qr) => (
-              <figure className="qr-card" key={qr.label}>
-                <span className="qr-frame">
-                  <img src={qr.src} alt={`${qr.label}收款码`} loading="lazy" onClick={() => trackSponsorClick("wechat")} />
-                </span>
-                <figcaption>{qr.label} · 长按识别</figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
+        <p className="tier-note">三档收款码已分别设置 ¥2 / ¥8 / ¥18，扫码时会自动带出对应金额。</p>
 
         <section className="pledge" aria-labelledby="pledge-title">
           <h2 id="pledge-title">自愿赞助声明</h2>
