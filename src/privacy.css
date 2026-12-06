@@ -1,74 +1,22 @@
-.privacy-main {
-  flex: 1;
-  max-width: 820px;
-  padding-block: 64px 96px;
-}
-
-.privacy-main h1 {
-  margin: 10px 0 8px;
-  font-family: var(--font-display);
-  font-size: clamp(38px, 5vw, 60px);
-  line-height: 1.15;
-  letter-spacing: -0.05em;
-}
-
-.privacy-meta {
-  margin: 0 0 30px;
-  color: var(--paper-500);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-}
-
-.privacy-lede {
-  margin: 0 0 42px;
-  color: var(--paper-100);
-  font-size: 20px;
-  line-height: 1.7;
-}
-
-.privacy-main h2 {
-  margin: 36px 0 12px;
-  font-family: var(--font-display);
-  font-size: 22px;
-  letter-spacing: -0.02em;
-}
-
-.privacy-main p,
-.privacy-main li {
-  color: var(--paper-300);
-  font-size: 15px;
-  line-height: 1.9;
-}
-
-.privacy-main ul {
-  margin: 0;
-  padding-left: 20px;
-}
-
+.privacy-main { flex: 1; max-width: 840px; padding-block: 52px 84px; }
+.privacy-main h1 { margin: 14px 0 8px; font-family: var(--font-display); font-size: clamp(40px, 5vw, 62px); line-height: 1.15; letter-spacing: -0.045em; }
+.privacy-meta { margin: 0 0 28px; color: var(--paper-500); font-size: 12px; letter-spacing: 0.06em; }
+.privacy-lede { margin: 0 0 36px; padding: 22px 24px; border: 2px solid #fff; border-radius: 22px; color: var(--paper-100); background: #e7f5ff; box-shadow: 0 6px 0 rgb(74 159 216 / 8%); font-size: 19px; font-weight: 700; line-height: 1.8; }
+.privacy-main h2 { margin: 34px 0 12px; font-family: var(--font-display); font-size: 23px; letter-spacing: -0.02em; }
+.privacy-main h2::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 10px; border-radius: 50%; background: var(--sunshine); box-shadow: 0 0 0 3px #fff2bd; vertical-align: 2px; }
+.privacy-main p, .privacy-main li { color: var(--paper-300); font-size: 15px; line-height: 1.95; }
+.privacy-main > p:not(.privacy-lede):not(.privacy-meta) { padding: 18px 22px; border: 1.5px solid #e2edf3; border-radius: 18px; background: rgb(255 253 248 / 80%); }
+.privacy-main ul { margin: 0; padding: 18px 22px 18px 42px; border: 1.5px solid #e2edf3; border-radius: 18px; background: rgb(255 253 248 / 80%); }
 .privacy-main li { margin: 6px 0; }
-
-.privacy-main code {
-  padding: 1px 5px;
-  color: var(--lime-400);
-  background: rgb(198 211 45 / 10%);
-  font-size: 13px;
-}
-
-.privacy-main a {
-  color: var(--lime-400);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.platform-note a {
-  color: var(--paper-300);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.platform-note a:hover { color: var(--paper-100); }
+.privacy-main li::marker { color: var(--blue-500); }
+.privacy-main code { padding: 2px 6px; border-radius: 6px; color: #81580b; background: #fff0b9; font-size: 13px; }
+.privacy-main a { color: var(--blue-700); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.platform-note a { color: var(--blue-700); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.platform-note a:hover { color: var(--coral); }
 
 @media (max-width: 600px) {
-  .privacy-main { padding-block: 40px 64px; }
-  .privacy-lede { font-size: 17px; }
+  .privacy-main { padding-block: 36px 60px; }
+  .privacy-lede { padding: 18px 19px; font-size: 16px; }
+  .privacy-main p, .privacy-main li { font-size: 14px; }
+  .privacy-main ul { padding-left: 34px; }
 }

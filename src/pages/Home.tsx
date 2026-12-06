@@ -1,6 +1,6 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { ArrowUpRight, MessageSquare, Star } from "lucide-react";
+import { ArrowUpRight, MessageSquare, Play, ShieldCheck, Sparkles, Star } from "lucide-react";
 import { trackGameClick, trackSponsorClick } from "../lib/analytics";
 import {
   readFeedbackReceipts,
@@ -33,7 +33,7 @@ const GAMES: GameInfo[] = [
     tag: "换装跳跃",
     image: "./images/new-life-preview.png",
     href: "./games/new-life/index.html",
-    accent: "#ff8fbd",
+    accent: "#bc3f76",
     highlights: ["95 种造型自由搭配", "3 个跳跃世界", "装扮与进度本机保存"],
     age: "6 岁+",
     session: "15–30 分钟",
@@ -47,7 +47,7 @@ const GAMES: GameInfo[] = [
     image: "./images/space-adventure-preview.png",
     href: "/space-adventure",
     internal: true,
-    accent: "#8d89ff",
+    accent: "#6558c7",
     highlights: ["八大行星自由探索", "24 张知识卡", "8 座幻想营地"],
     age: "8 岁+",
     session: "20–40 分钟",
@@ -60,7 +60,7 @@ const GAMES: GameInfo[] = [
     tag: "乘法练习",
     image: "./images/exam-game-preview.png",
     href: "./game/",
-    accent: "#ffad5c",
+    accent: "#b85c12",
     highlights: ["幻想校园场景", "九九乘法练习", "卡通魔法反馈"],
     age: "7–9 岁",
     session: "5–15 分钟",
@@ -73,7 +73,7 @@ const GAMES: GameInfo[] = [
     tag: "自然拼读",
     image: "./images/sound-island-preview.webp",
     href: "./games/sound-island/index.html",
-    accent: "#63dbc5",
+    accent: "#147d6c",
     highlights: ["单音与 CVC 单词", "听音 · 拆音 · 滑读", "每组 5 分钟"],
     age: "4–8 岁",
     session: "5 分钟一组",
@@ -86,7 +86,7 @@ const GAMES: GameInfo[] = [
     tag: "口算闯关",
     image: "./images/multiplication-planet-home.png",
     href: "./planet-game/",
-    accent: "#d4df47",
+    accent: "#68770c",
     highlights: ["1–9 口诀点读", "分级闯关与快算", "错题集中复习"],
     age: "6–9 岁",
     session: "5–15 分钟",
@@ -115,6 +115,29 @@ function GameLink({ game, search, children }: { game: GameInfo; search: string; 
 
 function PlanetMark() {
   return <span className="planet-mark" aria-hidden="true"><i /><b /></span>;
+}
+
+function PlaygroundBuddy() {
+  return (
+    <svg className="playground-buddy" viewBox="0 0 280 210" fill="none" aria-hidden="true" focusable="false">
+      <path d="M32 62h23l-11.5-20L32 62Z" fill="#e96b62" />
+      <path d="m229 39 5 12 13 1-10 8 3 13-11-7-11 7 3-13-10-8 13-1 5-12Z" fill="#ffd85e" />
+      <path d="M26 157c0-12 10-22 22-22 4-12 15-20 28-20 16 0 29 11 32 26 13 0 24 9 24 21H26v-5Z" fill="#fff" />
+      <path d="M190 166c0-9 7-16 16-16 3-9 11-15 21-15 12 0 22 8 24 19 10 0 17 6 17 15H190v-3Z" fill="#fff" />
+      <ellipse cx="145" cy="111" rx="104" ry="34" transform="rotate(-16 145 111)" stroke="#77c9e5" strokeWidth="11" />
+      <circle cx="145" cy="105" r="65" fill="#ffd85e" />
+      <circle cx="124" cy="91" r="6" fill="#29385c" />
+      <circle cx="166" cy="91" r="6" fill="#29385c" />
+      <circle cx="122" cy="89" r="2" fill="#fff" />
+      <circle cx="164" cy="89" r="2" fill="#fff" />
+      <path d="M124 119c11 15 31 15 42 0" stroke="#29385c" strokeWidth="6" strokeLinecap="round" />
+      <ellipse cx="108" cy="108" rx="10" ry="6" fill="#f49a91" />
+      <ellipse cx="182" cy="108" rx="10" ry="6" fill="#f49a91" />
+      <path d="M47 135c42 39 142 25 190-25" stroke="#4a9fd8" strokeWidth="11" strokeLinecap="round" />
+      <circle cx="48" cy="135" r="9" fill="#4a9fd8" />
+      <circle cx="237" cy="110" r="9" fill="#4a9fd8" />
+    </svg>
+  );
 }
 
 function GameCard({ game, index, search, receipt, onSubmitted }: {
@@ -220,11 +243,20 @@ export default function Home() {
 
       <main className="launcher page-shell" aria-labelledby="launcher-title">
         <div className="launcher-heading">
-          <div>
-            <span className="section-label">PLAY · CREATE · GROW</span>
+          <div className="hero-copy">
+            <span className="section-label"><Sparkles size={16} aria-hidden="true" />欢迎来到妞宝的游戏乐园</span>
             <h1 id="launcher-title">今天玩什么？</h1>
+            <p>挑一个喜欢的小世界，带着好奇心出发。<br />可以换装、探索、读单词，也能挑战九九乘法！</p>
+            <div className="hero-promises" aria-label="平台承诺">
+              <span><Sparkles size={15} aria-hidden="true" />全部免费</span>
+              <span><ShieldCheck size={15} aria-hidden="true" />没有广告</span>
+              <span><Play size={14} fill="currentColor" aria-hidden="true" />打开就玩</span>
+            </div>
           </div>
-          <p>五段不同的冒险，随时打开，随心暂停。<br />先看看玩法，再挑一个喜欢的世界出发。</p>
+          <div className="hero-art">
+            <PlaygroundBuddy />
+            <span>今天也要玩得开心！</span>
+          </div>
         </div>
         <div className="game-list">
           {GAMES.map((game, index) => (

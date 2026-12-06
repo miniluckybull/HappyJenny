@@ -107,6 +107,9 @@ try {
   assert(await page.locator(".game-description").count() === 5, "Every game needs a full introduction");
   assert(await page.locator(".game-highlights").count() === 5, "Every game needs concrete highlights");
   assert(await page.locator(".site-header").evaluate((element) => getComputedStyle(element).position) === "sticky", "Sponsor header should remain visible while scrolling");
+  await page.locator("[data-game='new-life']").focus();
+  const playFocusOffset = await page.locator("[data-game='new-life']").evaluate((element) => Number.parseFloat(getComputedStyle(element).outlineOffset));
+  assert(playFocusOffset < 0, "Main game link focus ring must draw inside the rounded, clipped card");
 
   // 玩家评价：必填校验、真实提交、成功反馈、本机评分回执；建议正文不写入 localStorage。
   const feedbackMessage = "希望增加双人合作模式，再多一些可以探索的世界。";
@@ -187,6 +190,7 @@ try {
       await feedbackForm.waitFor();
       assert(!await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), "Feedback 375px horizontal overflow");
       assert(await page.locator("[data-sponsor]").isVisible(), "Sticky sponsor entry hidden on mobile");
+      await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForTimeout(250);
       await page.screenshot({ path: join(SHOTS, "platform-feedback-375.png"), fullPage: true });
       await feedbackForm.getByRole("button", { name: "收起评价" }).click();

@@ -1,6 +1,6 @@
 # HappyJenny 妞宝的游戏乐园
 
-面向儿童与家庭的浏览器游戏平台。简洁单页汇集五款游戏，支持电脑、手机和平板，无需单独下载安装。
+面向儿童与家庭的浏览器游戏平台。以晴空、纸张和绘本插画为视觉语言，汇集五款游戏，支持电脑、手机和平板，无需单独下载安装。
 
 ## 游戏入口
 
@@ -101,4 +101,5 @@ CHROMIUM_PATH=/usr/bin/chromium npm run verify
 - React、TypeScript、Vite、React Router、Three.js。
 - 飞船资源及加载代码位于 `public/assets/shuttle/`，使用时请保持目录完整。
 - 随附 Three.js MIT 许可文本：`public/assets/shuttle/THREE-LICENSE.txt`。
+- 首页展示字使用本地 Andika Bold；字体与 SIL OFL 许可位于 `public/fonts/`，不请求第三方字体服务。
 - 仓库不提交 `node_modules`、`dist`、测试截图或本地环境文件。未经授权，不将本仓库内容视为官方授权 IP 或默认开源许可。
